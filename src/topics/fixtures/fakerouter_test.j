@@ -18,12 +18,14 @@
 #   def log as list of string init fakeLog($c, $f);
 
 # The script: rows per list path, traps per command, commands that drop the
-# connection.
+# connection; a stateful fake applies `add`, `set`, `remove` and `move` to its
+# rows, so a later print sees them.
 def struct FakeRouter {
     rows as map of string to list of map of string to string,
     trapCategories as map of string to string,
     trapMessages as map of string to string,
-    closeOn as list of string
+    closeOn as list of string,
+    stateful as bool
 };
 
 # A running fake: its listener, the serving task and the bound port.
@@ -39,7 +41,18 @@ def const FAKE_IDLE_MS as int init 5000;
 func fakeRouter() {
     def rows as map of string to list of map of string to string init {};
     def texts as map of string to string init {};
-    return FakeRouter{rows: $rows, trapCategories: $texts, trapMessages: $texts, closeOn: []};
+    return FakeRouter{
+        rows: $rows,
+        trapCategories: $texts,
+        trapMessages: $texts,
+        closeOn: [],
+        stateful: false
+    };
+}
+
+func fakeStateful(r as FakeRouter) {
+    $r.stateful = true;
+    return $r;
 }
 
 func fakeWithRows(r as FakeRouter, path as string, rows as list of map of string to string) {
@@ -138,6 +151,15 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
                 fakeWrite($conn, $out);
             }
             fakeWrite($conn, ["!done"]);
+        } elseif ($r.stateful and fakeIsWrite($cmd)) {
+            $next = $next + 1;
+            def ret as string init "*F" + convert.toString($next);
+            $r = fakeMutate($r, $words, $ret);
+            if (strings.endsWith($cmd, "/add")) {
+                fakeWrite($conn, ["!done", "=ret=" + $ret]);
+            } else {
+                fakeWrite($conn, ["!done"]);
+            }
         } elseif (strings.endsWith($cmd, "/add")) {
             $next = $next + 1;
             fakeWrite($conn, ["!done", "=ret=*F" + convert.toString($next)]);
@@ -146,6 +168,100 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
         }
     }
     return $log;
+}
+
+func fakeIsWrite(cmd as string) {
+    for (def verb in ["/add", "/set", "/remove", "/move"]) {
+        if (strings.endsWith($cmd, $verb)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+# Apply one write to the fake's rows: `add` appends a row with id `ret`, `set`
+# merges into the rows named by `.id` (the only row of a menu without ids),
+# `remove` drops the rows named by `.id`, `move` puts `numbers` before
+# `destination` (or at the end).
+func fakeMutate(r as FakeRouter, words as list of string, ret as string) {
+    def cmd as string init $words[0];
+    def at as int init strings.lastIndexOf($cmd, "/");
+    def path as string init $cmd[..$at];
+    def verb as string init $cmd[$at + 1..];
+    def attrs as map of string to string init {};
+    for (def w in $words[1..]) {
+        if (strings.startsWith($w, "=")) {
+            def eq as int init strings.indexOf($w[1..], "=") + 1;
+            $attrs[$w[1..$eq]] = $w[$eq + 1..];
+        }
+    }
+    def rows as list of map of string to string init [];
+    if (maps.has($r.rows, $path)) {
+        $rows = $r.rows[$path];
+    }
+    def ids as list of string init [];
+    if (maps.has($attrs, ".id")) {
+        $ids = strings.split($attrs[".id"], ",");
+    }
+    def out as list of map of string to string init [];
+    if ($verb == "add") {
+        $out = $rows;
+        def row as map of string to string init $attrs;
+        $row[".id"] = $ret;
+        $out[] = $row;
+    } elseif ($verb == "set") {
+        if (len($rows) == 0 and len($ids) == 0) {
+            $rows[] = {};
+        }
+        for (def row in $rows) {
+            if (len($ids) == 0 or lists.contains($ids, rowValue($row, ".id"))) {
+                $out[] = fakeMerged($row, $attrs);
+            } else {
+                $out[] = $row;
+            }
+        }
+    } elseif ($verb == "remove") {
+        for (def row in $rows) {
+            if (not lists.contains($ids, rowValue($row, ".id"))) {
+                $out[] = $row;
+            }
+        }
+    } else {
+        def moving as map of string to string init {};
+        def rest as list of map of string to string init [];
+        for (def row in $rows) {
+            if (rowValue($row, ".id") == $attrs["numbers"]) {
+                $moving = $row;
+            } else {
+                $rest[] = $row;
+            }
+        }
+        def dest as string init rowValue($attrs, "destination");
+        def placed as bool init false;
+        for (def row in $rest) {
+            if (rowValue($row, ".id") == $dest) {
+                $out[] = $moving;
+                $placed = true;
+            }
+            $out[] = $row;
+        }
+        if (not $placed) {
+            $out[] = $moving;
+        }
+    }
+    $r.rows[$path] = $out;
+    return $r;
+}
+
+# A row with a set's attributes merged in (all but `.id`).
+func fakeMerged(row as map of string to string, attrs as map of string to string) {
+    def merged as map of string to string init maps.merge($row, $attrs);
+    if (maps.has($row, ".id")) {
+        $merged[".id"] = $row[".id"];
+    } elseif (maps.has($merged, ".id")) {
+        $merged = maps.without($merged, [".id"]);
+    }
+    return $merged;
 }
 
 # The rows a print returns: filtered by its `?` words (RPN, as RouterOS
@@ -267,4 +383,30 @@ func fakeWrite(conn as net.Conn, words as list of string) {
     }
     $out[] = 0;
     net.writeBytes($conn, $out);
+}
+
+# The first sentence starting with `prefix`, "" when none was sent.
+func fakeSentence(log as list of string, prefix as string) {
+    for (def s in $log) {
+        if (strings.startsWith($s, $prefix)) {
+            return $s;
+        }
+    }
+    return "";
+}
+
+# Whether the log holds exactly this sentence (a print without any query).
+func fakeSawExactly(log as list of string, sentence as string) {
+    return lists.contains($log, $sentence);
+}
+
+# Every sentence starting with `prefix`.
+func fakeSentences(log as list of string, prefix as string) {
+    def out as list of string init [];
+    for (def s in $log) {
+        if (strings.startsWith($s, $prefix)) {
+            $out[] = $s;
+        }
+    }
+    return $out;
 }

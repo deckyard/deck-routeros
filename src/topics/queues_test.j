@@ -318,3 +318,10 @@ func testRemoveTreeQueueRemovesSubtreeChildrenFirst() {
     testing.assertTrue(fakeSaw($log, QUEUE_TREE_PATH + "/remove =.id=*1"));
     testing.assertFalse(fakeSaw($log, QUEUE_TREE_PATH + "/remove =.id=*3"));
 }
+
+# Address-only targets need no interface lookup: nothing is sent.
+func testQueueTargetAddressesReadNothing() {
+    testing.assertEqual(
+        normalizedQueueTarget(offlineClient(), "10.0.0.5, 10.0.1.0/24"),
+        "10.0.0.5,10.0.1.0/24");
+}

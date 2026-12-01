@@ -52,6 +52,71 @@ An open, authenticated connection to one router.
 | `user as string` | the logged-in account; the user helpers refuse to remove, disable or regroup it |
 | `verbose as bool` | print every command to stdout before sending it (see `setVerbose`) |
 
+## Infrastructure as code
+
+Guide: [Infrastructure as code](iac.md).
+
+| Function | Returns | Notes |
+|---|---|---|
+| `menu(path, key)` | `Menu` | rows matched by `key` (`"name"`, `"comment"`, ...); an empty path, or a key that is no property name (spaces, `=`, a leading `.`, `?` or `!`), is a `routeros` error |
+| `orderedMenu(path, key)` | `Menu` | as `menu`; `plan` adds moves that put the owned rows in desired order (firewall, NAT, mangle, raw) |
+| `singleMenu(path)` | `Menu` | a menu with one row and no `.id` (`/ip/dns`, `/system/identity`) |
+| `plan(c, owner, desired)` | `Plan` | adds, sets (changed properties only), moves and removes for the rows whose comment starts with `owner`; rows not owned are never changed; everything is checked before the first read; reads only the columns it compares (`.proplist`) |
+| `apply(c, p)` | `list of Change` | sends the plan; on a failure undoes the applied changes in reverse and rethrows the original error; a plan with conflicts is a `routeros` error, nothing sent |
+| `applyReport(c, p)` | `Applied` | as `apply`, but returns the failure with what was undone |
+| `formatPlan(p)` | `string` | one line per change: `+` add, `~` set, `>` move, `-` remove, `!` conflict; secrets redacted |
+| `setSettings(c, path, attrs)` | | `<path>/set` without `.id`; no properties or a `.id` is a `routeros` error |
+
+### `Menu`
+
+| Field | Meaning |
+|---|---|
+| `path as string` | the menu path |
+| `key as string` | the identifying property; `""` for a single-row menu |
+| `ordered as bool` | the row order matters |
+| `single as bool` | one row, no `.id` |
+
+### `Desired`
+
+| Field | Meaning |
+|---|---|
+| `menu as Menu` | the menu |
+| `rows as list of map of string to string` | the desired rows, in order, with the properties they manage |
+
+### `Change`
+
+| Field | Meaning |
+|---|---|
+| `op as string` | `"add"`, `"set"`, `"move"` or `"remove"` |
+| `path as string` | the menu path |
+| `keyName as string` | the menu's key property; `""` for a single-row menu |
+| `key as string` | the row's key (a comment key without the owner prefix); `""` for a single-row menu |
+| `id as string` | the row's `.id`; filled in for an add once applied |
+| `attrs as map of string to string` | add: the whole row; set: the new values |
+| `old as map of string to string` | set: the values before; an applied move: `"before"`, the id it stood before |
+| `beforeKey as string` | move: the key of the row it goes before |
+
+### `Plan`
+
+| Field | Meaning |
+|---|---|
+| `owner as string` | the comment prefix of owned rows |
+| `changes as list of Change` | in apply order: adds, sets, moves, then removes in reverse menu order |
+| `conflicts as list of string` | desired keys held by rows not owned |
+| `ids as map of string to string` | path + `"\n"` + key to `.id` of the owned rows found |
+| `orders as map of string to list of string` | per ordered menu, every row's `.id` in table order |
+
+### `Applied`
+
+| Field | Meaning |
+|---|---|
+| `ok as bool` | every change was applied |
+| `done as list of Change` | the applied changes |
+| `undone as list of Change` | after a failure, the changes undone |
+| `notUndone as list of Change` | after a failure, removes and failed undo steps |
+| `errorKind as string` | the failure's kind, `""` when ok |
+| `errorMessage as string` | the failure's message, `""` when ok |
+
 ## Interfaces
 
 Guide: [Interfaces](interfaces.md).
@@ -492,6 +557,7 @@ Guide: [CAPsMAN™](capsman.md).
 | `CAPSMAN_REMOTE_PATH` | `"/caps-man/remote-cap"` |
 | `WIFI_CAPSMAN_PATH` | `"/interface/wifi/capsman"` |
 | `WIFI_CAP_PATH` | `"/interface/wifi/cap"` |
+| `WIFI_REMOTE_CAP_PATH` | `"/interface/wifi/capsman/remote-cap"` |
 
 ### `CapsmanStatus`
 
@@ -945,7 +1011,7 @@ Guide: [DNS](dns.md).
 | `allowRemoteDnsRequests(c, allow)` | | Answers on every interface: close port 53 on the WAN. |
 | `dnsStaticEntries(c)` | `list of DnsEntry` | Local names. |
 | `addDnsEntry(c, name, address)` | `string` | Not idempotent. Returns the id. |
-| `removeDnsEntry(c, name)` | | Throws when no entry has that name. |
+| `removeDnsEntry(c, name)` | `int` | removes every entry of the name (A and AAAA); returns how many; throws when none has that name |
 | `dnsCache(c)` | `list of DnsCacheEntry` | Whole cache; large on a busy router. |
 | `dnsCacheFor(c, name)` | `list of DnsCacheEntry` | Filtered on the router (the name as given or lower-cased), compared case-insensitively; empty when not resolved recently. |
 | `resolvedAddresses(c, name)` | `list of string` | Data of the A and AAAA records only; CNAMEs not followed. |
@@ -1704,7 +1770,8 @@ Guide: [Remote-access VPN](vpn.md).
 | `enableL2tpServer(c, ipsecSecret)` |  | Requires IPsec with this PSK (refuses an empty one); opens udp 1701, 500, 4500 and ESP. Idempotent. |
 | `disableL2tpServer(c)` |  | Also removes its firewall accepts. |
 | `l2tpClients(c)` | `list of L2tpClient` | Dial-out tunnels. |
-| `addL2tpClient(c, name, serverAddress, user, password)` | `string` | Throws on an empty or spaced name or user, empty password, or empty or spaced server. Existing name: returns its id. |
+| `addL2tpClient(c, name, serverAddress, user, password, ipsecSecret)` | `string` | Dials over IPsec (`use-ipsec=yes`). Throws on an empty or spaced name or user, an empty password or IPsec secret, or an empty or spaced server. Existing name: returns its id. |
+| `addL2tpClientPlain(c, name, serverAddress, user, password)` | `string` | As `addL2tpClient` without IPsec: login and traffic unencrypted. |
 | `removeL2tpClient(c, name)` |  | Throws when no client has that name. |
 
 | Constant | Value |

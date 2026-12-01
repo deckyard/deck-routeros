@@ -213,3 +213,12 @@ func testRemoveBridgePortFiltersOnTheRouter() {
     testing.assertTrue(fakeSaw($log, "/interface/bridge/port/print ?interface=ether2"));
     testing.assertTrue(fakeSaw($log, "/interface/bridge/port/remove =.id=*1"));
 }
+
+func failAddBridgeVlanBadIdOffline() {
+    addBridgeVlan(offlineClient(), "br", 5000, "", "");
+}
+
+# The VLAN id is checked before the bridge is looked up.
+func testAddBridgeVlanChecksIdFirst() {
+    testing.assertThrows("failAddBridgeVlanBadIdOffline", "routeros");
+}

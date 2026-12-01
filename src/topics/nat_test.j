@@ -166,3 +166,37 @@ func testNatForwardAttrsWithInterface() {
     testing.assertFalse(maps.has($a, "dst-address-type"));
     testing.assertFalse(maps.has($a, "comment"));
 }
+
+func failForwardPortIpv6() {
+    forwardPort(offlineClient(), "tcp", 80, "2001:db8::1", 80, "");
+}
+
+func testForwardPortRefusesIpv6() {
+    testing.assertThrows("failForwardPortIpv6", "routeros");
+}
+
+# A disabled masquerade is switched on, and only srcnat masquerades are read.
+func testAddMasqueradeEnablesDisabledRule() {
+    def r as FakeRouter init fakeWithRows(
+        fakeRouter(),
+        INTERFACE_PATH,
+        [{".id": "*1", "name": "ether1"}]);
+    $r = fakeWithRows(
+        $r,
+        NAT_PATH,
+        [
+            {
+                ".id": "*7",
+                "chain": "srcnat",
+                "action": "masquerade",
+                "out-interface": "ether1",
+                "disabled": "true"
+            }
+        ]);
+    def f as Fake init fakeStart($r);
+    def c as Client init fakeClient($f);
+    testing.assertEqual(addMasquerade($c, "ether1", ""), "*7");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, NAT_PATH + "/set"));
+    testing.assertFalse(fakeSawExactly($log, NAT_PATH + "/print"));
+}

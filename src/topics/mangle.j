@@ -106,7 +106,10 @@ export func mangleRules(c as Client) {
 export func setupPacketMark(c as Client, markName as string, matcher as FirewallRule) {
     ensureName($markName, "packet mark");
     def pair as list of map of string to string init packetMarkRuleAttrs($matcher, $markName);
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
+    def rows as list of map of string to string init commentRows(
+        $c,
+        MANGLE_PATH,
+        [$pair[0]["comment"], $pair[1]["comment"]]);
     if (len(findRowByField($rows, "comment", $pair[0]["comment"])) == 0) {
         add($c, MANGLE_PATH, $pair[0]);
     }
@@ -131,7 +134,10 @@ export func setupPacketMark(c as Client, markName as string, matcher as Firewall
  * @throws {Error} kind "routeros" when no rule of that mark exists
  */
 export func removePacketMark(c as Client, markName as string) {
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
+    def rows as list of map of string to string init commentRows(
+        $c,
+        MANGLE_PATH,
+        ["mark: " + $markName + " (connections)", "mark: " + $markName + " (packets)"]);
     def found as int init 0;
     for (def row in $rows) {
         def comment as string init rowValue($row, "comment");
@@ -171,8 +177,8 @@ export func markRoutingFor(c as Client, markName as string, srcAddress as string
     } else {
         ensureIpAddress($src);
     }
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
     def comment as string init "route mark: " + $markName + " for " + $src;
+    def rows as list of map of string to string init commentRows($c, MANGLE_PATH, [$comment]);
     def existing as map of string to string init findRowByField($rows, "comment", $comment);
     if (len($existing) > 0) {
         return rowValue($existing, ".id");
@@ -189,8 +195,8 @@ export func markRoutingFor(c as Client, markName as string, srcAddress as string
  * @throws {Error} kind "routeros" when no such rule exists
  */
 export func removeRoutingMark(c as Client, markName as string, srcAddress as string) {
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
     def comment as string init "route mark: " + $markName + " for " + strings.trim($srcAddress);
+    def rows as list of map of string to string init commentRows($c, MANGLE_PATH, [$comment]);
     def row as map of string to string init findRowByField($rows, "comment", $comment);
     if (len($row) == 0) {
         raiseError("no routing mark \"" + $markName + "\" for \"" + $srcAddress + "\" was found");
@@ -216,7 +222,10 @@ export func removeRoutingMark(c as Client, markName as string, srcAddress as str
  */
 export func clampTcpMss(c as Client, interfaceName as string) {
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
+    def rows as list of map of string to string init commentRows(
+        $c,
+        MANGLE_PATH,
+        ["mss clamp: " + $interfaceName + " (out)", "mss clamp: " + $interfaceName + " (in)"]);
     def directions as list of string init ["out", "in"];
     for (def direction in $directions) {
         def attrs as map of string to string init mssClampAttrs($interfaceName, $direction);
@@ -238,7 +247,10 @@ export func clampTcpMss(c as Client, interfaceName as string) {
  * @throws {Error} kind "routeros" when no clamp rule exists there
  */
 export func removeTcpMssClamp(c as Client, interfaceName as string) {
-    def rows as list of map of string to string init getAll($c, MANGLE_PATH);
+    def rows as list of map of string to string init commentRows(
+        $c,
+        MANGLE_PATH,
+        ["mss clamp: " + $interfaceName + " (out)", "mss clamp: " + $interfaceName + " (in)"]);
     def found as int init 0;
     for (def row in $rows) {
         def comment as string init rowValue($row, "comment");

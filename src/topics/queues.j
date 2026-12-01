@@ -244,17 +244,23 @@ func targetKind(entry as string) {
  */
 func normalizedQueueTarget(c as Client, target as string) {
     def parts as list of string init strings.split($target, ",");
-    def ifaceRows as list of map of string to string init getAll($c, INTERFACE_PATH);
     def out as list of string init [];
+    def names as list of string init [];
     for (def part in $parts) {
         def p as string init strings.trim($part);
         if ($p == "") {
             raiseError("the queue target \"" + $target + "\" must not contain empty entries");
         }
-        if (targetKind($p) == "name" and len(findRowByField($ifaceRows, "name", $p)) == 0) {
-            raiseError("the queue target interface \"" + $p + "\" was not found on the router");
+        if (targetKind($p) == "name") {
+            $names[] = $p;
         }
         $out[] = $p;
+    }
+    # Only interface entries are looked up, each by name on the router.
+    for (def name in $names) {
+        if (len(findByName($c, INTERFACE_PATH, $name)) == 0) {
+            raiseError("the queue target interface \"" + $name + "\" was not found on the router");
+        }
     }
     return strings.join($out, ",");
 }
@@ -388,7 +394,11 @@ export func addQueueTreeChild(
     ensureName($packetMark, "packet mark");
     ensureTreePriority($priority);
     requiredId($c, QUEUE_TREE_PATH, $parentName, "queue tree node");
-    def mangleRows as list of map of string to string init getAll($c, MANGLE_PATH);
+    def mangleRows as list of map of string to string init apiPrintSelect(
+        $c,
+        MANGLE_PATH,
+        [".id", "new-packet-mark"],
+        ["?new-packet-mark=" + $packetMark]);
     def marker as map of string to string init findRowByField(
         $mangleRows,
         "new-packet-mark",

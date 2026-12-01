@@ -277,8 +277,8 @@ export func addBridgeVlan(
     vlanId as int,
     tagged as string,
     untagged as string) {
-    requiredId($c, BRIDGE_PATH, $bridge, "bridge");
     ensureVlanId($vlanId);
+    requiredId($c, BRIDGE_PATH, $bridge, "bridge");
     def vid as string init convert.toString($vlanId);
     def rows as list of map of string to string init apiPrintWhere(
         $c,

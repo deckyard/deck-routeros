@@ -12,8 +12,10 @@ program: kept in version control, reviewed, and re-run like any other code.
 Many `add*` and `setup*` helpers are idempotent (by name, interface or
 comment; the [cheatsheet](cheatsheet.md) says which), so a script can be
 applied again to bring a router back to the configuration it describes; the
-others add a new item on every run. There is no plan or diff step: the deck
-applies what the script says and does not detect drift.
+others add a new item on every run. `plan` and `apply` work from a desired
+state instead: they list and send the changes that bring the rows the program
+owns there, undo them when a step fails, and find drift
+([Infrastructure as code](iac.md)).
 
 This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
 
@@ -53,6 +55,7 @@ Every topic has a read-only example in
 | Guide | Covers |
 |---|---|
 | [core.md](core.md) | connecting, the generic add/set/remove verbs, shared validation |
+| [iac.md](iac.md) | infrastructure as code: a desired state, its plan, apply with undo, drift checks |
 | [interfaces.md](interfaces.md) | listing, enabling, renaming physical and virtual interfaces |
 | [interfacelist.md](interfacelist.md) | interface lists: WAN/LAN groups for firewall matching |
 | [lte.md](lte.md) | LTE / cellular uplink: signal, APN, backup WAN |

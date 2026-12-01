@@ -7,9 +7,11 @@ routers over the RouterOS binary API (port 8728, or 8729 with TLS). It is a
 thick, typed layer over the thin protocol client `mikrotik`: one topic per
 RouterOS menu area (interfaces and L2, the firewall, addressing and
 services, routing and tunnels, traffic shaping, system maintenance), about
-460 exported verbs over 56 topics. It validates input locally, sends
+470 exported verbs over 57 topics. It validates input locally, sends
 commands, and folds reply rows into structs, so a router's configuration
-can be written as a Jennifer program (Infrastructure as Code).
+can be written as a Jennifer program (Infrastructure as Code). The `iac`
+topic adds a desired state over any menu: `plan` lists the changes,
+`apply` sends them and undoes them on a failure.
 
 It needs the `net` capability and the default binary; `jennifer-tiny` has
 no sockets.
@@ -71,6 +73,23 @@ Out of scope:
   a dropped connection, a timeout or a reached cap is thrown.
 - **Self-lockout guards.** The user helpers refuse to remove, disable or
   regroup the user the client is logged in as.
+- **Desired state by ownership.** `plan` manages only rows whose comment
+  starts with the caller's prefix (not dynamic, default or built in) and
+  writes that prefix into every row it adds or sets; a desired key held by
+  a row it does not own is a conflict, and `apply` refuses such a plan. Only
+  the properties a desired row names are compared, so defaults and counters
+  are not drift, and only those columns are read (`.proplist`), so an
+  address list stays small on the wire. Values compare as text, flags
+  (`yes`/`true`) as flags; the deck does not learn each menu's canonical
+  value forms. Property names are checked like the ids: one with `=` or a
+  leading `.`, `?` or `!` would change the API word it becomes.
+- **Apply order and undo.** Adds, sets and moves in menu order, removes last
+  and in reverse menu order. On a failure the applied adds, sets and moves
+  are undone in reverse and the original error is rethrown unwrapped
+  (`applyReport` returns it instead). A remove is not undone: re-adding a row
+  needs its writable properties, which the API does not mark, and in an
+  ordered table its position. Moves gather the owned rules of an ordered
+  menu before the last desired rule, so rules not owned keep their order.
 - **Commands that drop the connection.** `reboot`, `shutdown` and
   `installUpdates` succeed by killing the connection, so they swallow the
   router closing it (`"closed"`, a `!fatal`, a `net.NetError` with `sent`)
@@ -106,9 +125,11 @@ nothing.
 ## Security and limits
 
 - Verbose logging redacts secrets by attribute name: `password`, `secret`,
-  `passphrase`, `pin`, `contents`, keys ending in `-key` (private, preshared,
-  TCP-MD5 keys) and pre-shared keys; under one menu only, a container env's
-  `value` and an SNMP community's `name` (`isSecretFor`). Query words on a
+  `passphrase`, `pin`, `contents`, `http-header-field`, `cak`, the WEP
+  `static-key-N`, keys ending in `-key` (private, preshared, TCP-MD5 keys)
+  and pre-shared keys; under one menu only, a container env's `value`, an
+  NTP key's `key` and an SNMP community's `name` (`isSecretFor`). A `url`
+  is logged with its user information replaced. Query words on a
   secret property are redacted the same way. The match is narrow on
   purpose, so `public-key`, `key-usage`, a container env's `key`, `passive`
   and `passthrough` stay visible. A new secret-carrying attribute whose
@@ -151,7 +172,9 @@ nothing.
   (`src/topics/fixtures/fakerouter_test.j`): a loopback listener speaking
   the plain API that answers prints from canned rows (with `?` queries and
   `.proplist`), traps or drops chosen commands and records every sentence,
-  so a test asserts what was sent. About 770 tests in one overlay per
+  so a test asserts what was sent; in its stateful mode `add`, `set`,
+  `remove` and `move` change its rows, so a plan, apply and second plan run
+  end to end. About 780 tests in one overlay per
   topic, run together through `src/routeros_test.j`.
 - `tools/check-extra.sh` checks every `mt.` call in the guides, the README
   and the examples against the code (existence and arity), since the shared

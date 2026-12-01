@@ -111,7 +111,9 @@ export func hotspotServers(c as Client) {
  * traffic on its interface, and on the management LAN it locks everyone
  * out, you included. The interface needs an address inside the network
  * first (`addIpAddress`). When a hotspot server with this name exists,
- * its id is returned and nothing is changed.
+ * its id is returned and nothing is changed. A run that failed after the
+ * DHCP pieces were created is not resumed: remove the pool, DHCP server
+ * and network of that name first.
  *
  * @param c {Client}             an open client
  * @param name {string}          name of the portal, its profile and DHCP pieces
@@ -140,13 +142,14 @@ export func setupHotspot(
     rangeFrom as string,
     rangeTo as string) {
     ensureName($name, "hotspot");
+    def gw as string init strings.trim($gateway);
     def existing as string init idByName($c, HOTSPOT_PATH, $name);
     if ($existing != "") {
         return $existing;
     }
-    setupDhcp($c, $name, $interfaceName, $network, $gateway, $rangeFrom, $rangeTo, $gateway);
+    setupDhcp($c, $name, $interfaceName, $network, $gw, $rangeFrom, $rangeTo, $gw);
     if (idByName($c, HOTSPOT_PROFILE_PATH, $name) == "") {
-        add($c, HOTSPOT_PROFILE_PATH, {"name": $name, "hotspot-address": $gateway});
+        add($c, HOTSPOT_PROFILE_PATH, {"name": $name, "hotspot-address": $gw});
     }
     return add(
         $c,

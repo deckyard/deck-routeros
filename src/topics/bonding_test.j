@@ -169,3 +169,19 @@ func testFailoverBondTrimsPrimary() {
         $log,
         "/interface/bonding/add =name=bonduplink =slaves=ether1,ether2 =mode=active-backup =primary=ether1"));
 }
+
+# Only the bond's members are looked up in /interface.
+func testBondMembersLookedUpByName() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        INTERFACE_PATH,
+        [
+            {".id": "*1", "name": "ether1"},
+            {".id": "*2", "name": "ether2"},
+            {".id": "*3", "name": "ether3"}
+        ]));
+    def c as Client init fakeClient($f);
+    ensureSlavesFree($c, "ether1,ether2", "");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertFalse(fakeSawExactly($log, INTERFACE_PATH + "/print"));
+}

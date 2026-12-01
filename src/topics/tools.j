@@ -582,7 +582,8 @@ func fetchAttrs(url as string, extra as map of string to string) {
     }
     if ($rest == "" or strings.contains($target, " ") or strings.contains($target, "\t") or
         strings.contains($target, "\n")) {
-        raiseError("the fetch URL \"" + $target + "\" has no host or contains whitespace");
+        raiseError("the fetch URL \"" + redactedUrl($target) +
+            "\" has no host or contains whitespace");
     }
     def attrs as map of string to string init {
         "url": $target,

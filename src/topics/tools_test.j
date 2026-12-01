@@ -354,3 +354,25 @@ func testTracerouteHopsWithoutSections() {
     def rows as list of map of string to string init [{"address": "a"}, {"address": "b"}];
     testing.assertEqual(len(tracerouteHops($rows)), 2);
 }
+
+func failFetchUrlWithCredentials() {
+    fetchUrl(offlineClient(), "https://user:s3cret@");
+}
+
+# A URL's user information never reaches a log line or an error message.
+func testUrlCredentialsRedacted() {
+    testing.assertEqual(
+        redactedUrl("https://user:s3cret@host/x?a=b@c"),
+        "https://<redacted>@host/x?a=b@c");
+    testing.assertEqual(redactedUrl("https://host/a@b"), "https://host/a@b");
+    testing.assertEqual(
+        loggedValueFor(FETCH_COMMAND, "url", "http://u:p@h/"),
+        "http://<redacted>@h/");
+    def message as string init "";
+    try {
+        failFetchUrlWithCredentials();
+    } catch (e) {
+        $message = $e.message;
+    }
+    testing.assertFalse(strings.contains($message, "s3cret"));
+}

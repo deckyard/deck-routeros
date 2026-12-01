@@ -182,3 +182,36 @@ func failDropAddressListEmptyChain() {
 func testDropAddressListRejectsEmptyChain() {
     testing.assertThrows("failDropAddressListEmptyChain", "routeros");
 }
+
+# A timed or dynamic entry expires: the permanent add still happens.
+func testAddToAddressListIgnoresTimedEntry() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        ADDRESS_LIST_PATH,
+        [
+            {
+                ".id": "*9",
+                "list": "blocklist",
+                "address": "203.0.113.7",
+                "dynamic": "true",
+                "timeout": "29m59s"
+            }
+        ]));
+    def c as Client init fakeClient($f);
+    testing.assertTrue(addToAddressList($c, "blocklist", "203.0.113.7", "") != "*9");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, ADDRESS_LIST_PATH + "/add"));
+}
+
+# A disabled permanent entry is switched on.
+func testAddToAddressListEnablesDisabledEntry() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        ADDRESS_LIST_PATH,
+        [{".id": "*9", "list": "blocklist", "address": "203.0.113.7", "disabled": "true"}]));
+    def c as Client init fakeClient($f);
+    testing.assertEqual(addToAddressList($c, "blocklist", "203.0.113.7", ""), "*9");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, ADDRESS_LIST_PATH + "/set"));
+    testing.assertFalse(fakeSaw($log, ADDRESS_LIST_PATH + "/add"));
+}

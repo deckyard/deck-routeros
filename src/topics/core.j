@@ -11,6 +11,9 @@ def const HEX_CHARS as string init "0123456789abcdefABCDEF";
 
 def const DIGIT_CHARS as string init "0123456789";
 
+# The NTP symmetric keys, whose `key` is a secret (see isSecretFor).
+def const NTP_KEY_PATH as string init "/system/ntp/key";
+
 # The api-ssl service's default port.
 def const API_SSL_PORT as int init 8729;
 
@@ -594,13 +597,20 @@ func hasControlChar(value as string) {
 /**
  * Validate a RouterOS item id.
  *
+ * One id names one item: a comma would make `remove` or `set` act on a
+ * list of items, and spaces would be sent as part of the id.
+ *
  * @param id {string} the candidate id
- * @throws {Error} kind "routeros" on an empty id
+ * @throws {Error} kind "routeros" on an empty id, a comma, whitespace or a
+ *                 control character
  * @internal
  */
 func ensureId(id as string) {
     if (strings.trim($id) == "") {
         raiseError("the item id must not be empty");
+    }
+    if (strings.contains($id, ",") or strings.contains($id, " ") or hasControlChar($id)) {
+        raiseError("the item id \"" + $id + "\" must name one item, without commas or whitespace");
     }
 }
 
@@ -720,6 +730,22 @@ func ensureIpAddress(address as string) {
         ipnet.parseAddress(strings.trim($address));
     } catch (e) {
         raiseError("\"" + $address + "\" is not a valid IP address");
+    }
+}
+
+/**
+ * Validate an IPv4 address with prefix, for the IPv4-only `/ip/address`.
+ *
+ * @param cidr {string} the candidate, e.g. "192.168.88.1/24"
+ * @param what {string} noun for the error message
+ * @throws {Error} kind "routeros" when it is not CIDR or is IPv6
+ * @internal
+ */
+func ensureIpv4Cidr(cidr as string, what as string) {
+    ensureCidr($cidr);
+    if (strings.contains($cidr, ":")) {
+        raiseError("the " + $what + " \"" + strings.trim($cidr) +
+            "\" must be IPv4 here; IPv6 addresses go to /ipv6/address (addIpv6Address)");
     }
 }
 
@@ -931,6 +957,37 @@ func requiredIdByComment(c as Client, path as string, comment as string, what as
         raiseError("no " + $what + " with the comment \"" + $comment + "\" was found");
     }
     return rowValue($row, ".id");
+}
+
+/**
+ * The rows whose comment is one of `comments`, filtered on the router
+ * with one OR query.
+ *
+ * @param c {Client} an open client
+ * @param path {string} the list path
+ * @param comments {list of string} the exact comments; [] reads nothing
+ * @return {list of map of string to string} the matching rows (".id" and
+ *         "comment"), in table order
+ * @internal
+ */
+func commentRows(c as Client, path as string, comments as list of string) {
+    def out as list of map of string to string init [];
+    if (len($comments) == 0) {
+        return $out;
+    }
+    def queries as list of string init [];
+    for (def comment in $comments) {
+        $queries[] = "?comment=" + $comment;
+    }
+    for (def i in 1..len($comments)) {
+        $queries[] = "?#|";
+    }
+    for (def row in apiPrintSelect($c, apiPath($path), [".id", "comment"], $queries)) {
+        if (lists.contains($comments, rowValue($row, "comment"))) {
+            $out[] = $row;
+        }
+    }
+    return $out;
 }
 
 /**
@@ -1214,7 +1271,37 @@ func loggedValueFor(command as string, key as string, value as string) {
     if (isSecretFor($command, $key)) {
         return "<redacted>";
     }
+    if ($key == "url" or strings.endsWith($key, "-url")) {
+        return redactedUrl($value);
+    }
     return $value;
+}
+
+/**
+ * A URL with its user information (`user:password@`) replaced.
+ *
+ * @param url {string} the URL
+ * @return {string} the URL, `<redacted>@` in place of any user information
+ * @internal
+ */
+func redactedUrl(url as string) {
+    def scheme as int init strings.indexOf($url, "://");
+    if ($scheme < 0) {
+        return $url;
+    }
+    def rest as string init $url[$scheme + 3..];
+    def end as int init len($rest);
+    for (def sep in ["/", "?", "#"]) {
+        def at as int init strings.indexOf($rest, $sep);
+        if ($at >= 0 and $at < $end) {
+            $end = $at;
+        }
+    }
+    def at as int init strings.lastIndexOf($rest[..$end], "@");
+    if ($at < 0) {
+        return $url;
+    }
+    return $url[..$scheme + 3] + "<redacted>" + $rest[$at..];
 }
 
 /**
@@ -1222,8 +1309,8 @@ func loggedValueFor(command as string, key as string, value as string) {
  *
  * `isSecretKey` covers the names that are secret everywhere; this adds
  * the ones secret only under one menu: a container env's `value`
- * (passwords handed to the image) and an SNMP community's `name` (the
- * community string is its name).
+ * (passwords handed to the image), an NTP key's `key` and an SNMP
+ * community's `name` (the community string is its name).
  *
  * @param command {string} the command path, or the list path plus "/print"
  * @param key {string}     the attribute name
@@ -1235,6 +1322,9 @@ func isSecretFor(command as string, key as string) {
         return true;
     }
     if ($key == "value" and underPath($command, CONTAINER_ENVS_PATH)) {
+        return true;
+    }
+    if ($key == "key" and underPath($command, NTP_KEY_PATH)) {
         return true;
     }
     return $key == "name" and underPath($command, SNMP_COMMUNITY_PATH);
@@ -1257,7 +1347,8 @@ func underPath(command as string, path as string) {
  *
  * Verbose mode prints what goes on the wire, and what goes on the wire
  * includes SMTP passwords, WPA keys, IPsec and PPP secrets, WireGuard
- * private and preshared keys, BGP MD5 keys, SIM PINs and file contents
+ * private and preshared keys, BGP MD5 keys, SIM PINs, WEP static keys,
+ * MACsec CAKs, HTTP header fields (an `Authorization` header) and file contents
  * (`importCertificatePem` moves private keys as files) - so those values
  * are never printed. Matched narrowly on purpose: `public-key` is public,
  * `key-usage` is a certificate flag, a container env's `key` is a
@@ -1272,7 +1363,10 @@ func isSecretKey(key as string) {
     if ($key == "password" or $key == "secret" or $key == "passphrase") {
         return true;
     }
-    if ($key == "pin" or $key == "contents") {
+    if ($key == "pin" or $key == "contents" or $key == "http-header-field" or $key == "cak") {
+        return true;
+    }
+    if (strings.startsWith($key, "static-key-")) {
         return true;
     }
     if (strings.endsWith($key, "-key") and $key != "public-key" and

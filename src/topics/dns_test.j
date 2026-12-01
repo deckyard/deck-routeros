@@ -199,3 +199,18 @@ func testDnsCacheForFiltersOnTheRouter() {
     testing.assertEqual(len($got), 1);
     testing.assertTrue(fakeSaw($log, "/ip/dns/cache/print ?name=Example.ORG ?name=example.org ?#|"));
 }
+
+# Both the A and the AAAA entry of a name go.
+func testRemoveDnsEntryRemovesEveryRow() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        DNS_STATIC_PATH,
+        [
+            {".id": "*1", "name": "nas.lan", "address": "10.0.0.5"},
+            {".id": "*2", "name": "nas.lan", "address": "fd00::5"}
+        ]));
+    def c as Client init fakeClient($f);
+    testing.assertEqual(removeDnsEntry($c, "nas.lan"), 2);
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, DNS_STATIC_PATH + "/remove =.id=*1,*2"));
+}

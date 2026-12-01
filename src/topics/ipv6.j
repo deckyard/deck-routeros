@@ -381,7 +381,7 @@ func setIpv6NdEntry(c as Client, interfaceName as string, attrs as map of string
 
 /**
  * Find the address row for a CIDR: the same address and prefix by value,
- * else an EUI-64 row inside that network.
+ * else, for a CIDR without host bits, an EUI-64 row inside that network.
  *
  * @param rows {list of map of string to string} "/ipv6/address" rows
  * @param cidr {string} the address in CIDR form
@@ -393,6 +393,12 @@ func ipv6AddressRow(rows as list of map of string to string, cidr as string) {
         if (sameInterfaceAddress(rowValue($row, "address"), $cidr)) {
             return $row;
         }
+    }
+    # The fallback is for the prefix the address was added with: a CIDR
+    # with host bits names one address and must match it exactly.
+    if (canonicalInterfaceAddress($cidr) != canonicalNetwork($cidr)) {
+        def none as map of string to string init {};
+        return $none;
     }
     for (def row in $rows) {
         if (rowBool($row, "eui-64") and sameNetwork(rowValue($row, "address"), $cidr)) {

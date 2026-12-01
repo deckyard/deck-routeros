@@ -214,3 +214,33 @@ func testRemoveContainerEnvListBatches() {
     testing.assertTrue(fakeSaw($log, "/container/envs/print =.proplist=.id,list ?list=db"));
     testing.assertTrue(fakeSaw($log, "/container/envs/remove =.id=*1,*3"));
 }
+
+func failContainerListWithComma() {
+    setContainerEnvLists(offlineClient(), "pihole", ["a,b"]);
+}
+
+func testContainerListNamesRefuseCommas() {
+    testing.assertThrows("failContainerListWithComma", "routeros");
+}
+
+func failAddContainerTwice() {
+    def r as FakeRouter init fakeWithRows(
+        fakeRouter(),
+        INTERFACE_PATH,
+        [{".id": "*1", "name": "veth1"}]);
+    $r = fakeWithRows($r, CONTAINER_PATH, [{".id": "*4", "comment": "pihole"}]);
+    def f as Fake init fakeStart($r);
+    def c as Client init fakeClient($f);
+    try {
+        addContainer($c, "pihole", "pihole/pihole:latest", "veth1", "usb1/pihole");
+    } catch (e) {
+        fakeLog($c, $f);
+        throw $e;
+    }
+    fakeLog($c, $f);
+}
+
+# The comment is the container's handle: a second one is refused.
+func testAddContainerRefusesDuplicateHandle() {
+    testing.assertThrows("failAddContainerTwice", "routeros");
+}

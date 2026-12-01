@@ -166,13 +166,21 @@ export func setupWireguardServer(
     address as string) {
     ensureCidr($address);
     def cidr as string init strings.trim($address);
+    if (strings.contains($cidr, ":")) {
+        raiseError("the WireGuard server address must be IPv4 (it goes to /ip/address); " +
+            "add an IPv6 address with addIpv6Address");
+    }
     def id as string init addWireguard($c, $name, $listenPort);
     def port as string init convert.toString($listenPort);
     def iface as map of string to string init findByName($c, WIREGUARD_PATH, $name);
     if (rowValue($iface, "listen-port") != "" and rowValue($iface, "listen-port") != $port) {
         set($c, WIREGUARD_PATH, $id, {"listen-port": $port});
     }
-    def rows as list of map of string to string init getAll($c, IP_ADDRESS_PATH);
+    def rows as list of map of string to string init apiPrintSelect(
+        $c,
+        IP_ADDRESS_PATH,
+        [".id", "interface", "address"],
+        ["?interface=" + $name]);
     if (not hasInterfaceAddress($rows, $name, $cidr)) {
         add($c, IP_ADDRESS_PATH, {"address": $cidr, "interface": $name});
     }
@@ -296,15 +304,14 @@ export func connectWireguard(
  *
  * @param c {Client}       an open client
  * @param comment {string} comment the peer was added with
- * @throws {Error} kind "routeros" when no peer carries that comment
+ * @throws {Error} kind "routeros" on an empty comment or when no peer
+ *                 carries it
  */
 export func removeWireguardPeerByComment(c as Client, comment as string) {
-    def rows as list of map of string to string init getAll($c, WIREGUARD_PEER_PATH);
-    def row as map of string to string init findRowByField($rows, "comment", $comment);
-    if (len($row) == 0) {
-        raiseError("no WireGuard peer with the comment \"" + $comment + "\" was found");
-    }
-    remove($c, WIREGUARD_PEER_PATH, rowValue($row, ".id"));
+    remove(
+        $c,
+        WIREGUARD_PEER_PATH,
+        requiredIdByComment($c, WIREGUARD_PEER_PATH, $comment, "WireGuard peer"));
 }
 
 /**
@@ -320,7 +327,11 @@ export func removeWireguardPeerByComment(c as Client, comment as string) {
  */
 export func removeWireguard(c as Client, name as string) {
     def id as string init requiredId($c, WIREGUARD_PATH, $name, "WireGuard interface");
-    def addrRows as list of map of string to string init getAll($c, IP_ADDRESS_PATH);
+    def addrRows as list of map of string to string init apiPrintSelect(
+        $c,
+        IP_ADDRESS_PATH,
+        [".id", "interface", "dynamic"],
+        ["?interface=" + $name]);
     def addrIds as list of string init [];
     for (def row in $addrRows) {
         if (rowValue($row, "interface") == $name and not rowBool($row, "dynamic")) {
@@ -328,7 +339,11 @@ export func removeWireguard(c as Client, name as string) {
         }
     }
     removeMany($c, IP_ADDRESS_PATH, $addrIds);
-    def fwRows as list of map of string to string init getAll($c, FIREWALL_PATH);
+    def fwRows as list of map of string to string init apiPrintSelect(
+        $c,
+        FIREWALL_PATH,
+        [".id", "comment"],
+        ["?comment=wireguard: " + $name]);
     def fwRow as map of string to string init findRowByField(
         $fwRows,
         "comment",

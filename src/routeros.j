@@ -11,8 +11,10 @@
  * (filter, NAT, raw, mangle, address lists), addressing, DHCP, DNS,
  * IPv6, PPPoE, hotspot, routing, queues, tunnels and VPNs, VRRP,
  * diagnostics, users, services, certificates, clock, files, logging and
- * system maintenance. Inputs are validated before anything is sent and
- * reply rows are folded into value-semantic structs. Local validation
+ * system maintenance, plus a desired-state layer (`plan`, `apply`) that
+ * lists and applies the changes for the rows a program owns. Inputs are
+ * validated before anything is sent and reply rows are folded into
+ * value-semantic structs. Local validation
  * failures throw `Error{kind: "routeros"}`; router refusals and failed
  * logins throw `mikrotik.MikrotikError` (kind `"mikrotik"`), and a router
  * that cannot be reached `net.NetError` (kind `"net"`).
@@ -100,3 +102,4 @@ include "topics/health.j";
 include "topics/container.j";
 include "topics/log.j";
 include "topics/system.j";
+include "topics/iac.j";

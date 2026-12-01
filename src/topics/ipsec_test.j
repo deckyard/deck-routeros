@@ -189,3 +189,18 @@ func testSetupIpsecTunnelCompletesHalfBuiltTunnel() {
     testing.assertTrue(fakeSaw($log, IPSEC_IDENTITY_PATH + "/add"));
     testing.assertTrue(fakeSaw($log, IPSEC_POLICY_PATH + "/add"));
 }
+
+# Teardown asks for its own rules only, not whole tables.
+func testTeardownIpsecTunnelQueriesOnly() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        NAT_PATH,
+        [{".id": "*5", "chain": "srcnat", "comment": "ipsec: hq (nat bypass)"}]));
+    def c as Client init fakeClient($f);
+    teardownIpsecTunnel($c, "hq");
+    def log as list of string init fakeLog($c, $f);
+    for (def path in [IPSEC_POLICY_PATH, IPSEC_IDENTITY_PATH, NAT_PATH, FIREWALL_PATH]) {
+        testing.assertFalse(fakeSawExactly($log, $path + "/print"));
+    }
+    testing.assertTrue(fakeSaw($log, NAT_PATH + "/remove =.id=*5"));
+}

@@ -187,13 +187,11 @@ export func removeSmsMessage(c as Client, id as string) {
  *   io.printf("cleared %d messages\n", mt.clearSmsInbox($c));
  */
 export func clearSmsInbox(c as Client) {
-    def rows as list of map of string to string init getAll($c, SMS_INBOX_PATH);
-    def removed as int init 0;
-    for (def row in $rows) {
-        remove($c, SMS_INBOX_PATH, rowValue($row, ".id"));
-        $removed = $removed + 1;
+    def ids as list of string init [];
+    for (def row in apiPrintSelect($c, SMS_INBOX_PATH, [".id"], [])) {
+        $ids[] = rowValue($row, ".id");
     }
-    return $removed;
+    return removeMany($c, SMS_INBOX_PATH, $ids);
 }
 
 /**

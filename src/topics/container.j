@@ -135,9 +135,15 @@ export func addContainer(
     if (strings.trim($remoteImage) == "") {
         raiseError("the remote image must not be empty (e.g. \"pihole/pihole:latest\")");
     }
-    requiredId($c, INTERFACE_PATH, $interfaceName, "veth interface");
     if (strings.trim($rootDir) == "") {
         raiseError("the root directory must not be empty (e.g. \"usb1/pihole\")");
+    }
+    requiredId($c, INTERFACE_PATH, $interfaceName, "veth interface");
+    # The comment is the container's handle: a second container with it
+    # could never be reached by name.
+    def same as list of map of string to string init commentRows($c, CONTAINER_PATH, [$name]);
+    if (len($same) > 0) {
+        raiseError("a container with the comment \"" + $name + "\" already exists");
     }
     return add(
         $c,
@@ -308,13 +314,13 @@ export func removeContainerMountList(c as Client, listName as string) {
  * @param name {string} container comment or image tag
  * @param listNames {list of string} env lists to attach
  * @throws {Error} kind "routeros" when no such container exists or a list
- *         name is empty or contains spaces
+ *         name is empty or contains spaces or a comma
  * @example
  *   mt.setContainerEnvLists($c, "pihole", ["pihole-env"]);
  */
 export func setContainerEnvLists(c as Client, name as string, listNames as list of string) {
-    def id as string init requiredContainerId($c, $name);
-    set($c, CONTAINER_PATH, $id, {"envlists": joinListNames($listNames, "env list")});
+    def joined as string init joinListNames($listNames, "env list");
+    set($c, CONTAINER_PATH, requiredContainerId($c, $name), {"envlists": $joined});
 }
 
 /**
@@ -326,13 +332,13 @@ export func setContainerEnvLists(c as Client, name as string, listNames as list 
  * @param name {string} container comment or image tag
  * @param listNames {list of string} mount lists to attach
  * @throws {Error} kind "routeros" when no such container exists or a list
- *         name is empty or contains spaces
+ *         name is empty or contains spaces or a comma
  * @example
  *   mt.setContainerMountLists($c, "pihole", ["pihole-etc"]);
  */
 export func setContainerMountLists(c as Client, name as string, listNames as list of string) {
-    def id as string init requiredContainerId($c, $name);
-    set($c, CONTAINER_PATH, $id, {"mountlists": joinListNames($listNames, "mount list")});
+    def joined as string init joinListNames($listNames, "mount list");
+    set($c, CONTAINER_PATH, requiredContainerId($c, $name), {"mountlists": $joined});
 }
 
 /**
@@ -372,12 +378,16 @@ func removeListEntries(c as Client, path as string, listName as string, what as 
  * @param listNames {list of string} the names to join
  * @param what {string} noun for the error message
  * @return {string} the joined names, "" for none
- * @throws {Error} kind "routeros" on an empty or space-containing name
+ * @throws {Error} kind "routeros" on an empty, spaced or comma-containing name
  * @internal
  */
 func joinListNames(listNames as list of string, what as string) {
     for (def name in $listNames) {
         ensureName($name, $what);
+        if (strings.contains($name, ",")) {
+            raiseError("the " + $what + " name \"" + $name + "\" must not contain a comma; " +
+                "pass each list as its own element");
+        }
     }
     return strings.join($listNames, ",");
 }

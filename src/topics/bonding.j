@@ -318,9 +318,26 @@ func ensurePrimaryInSlaves(slavesCsv as string, primary as string) {
  * @internal
  */
 func ensureSlavesFree(c as Client, membersCsv as string, ownBond as string) {
-    def rows as list of map of string to string init getAll($c, BONDING_PATH);
-    def ifaceRows as list of map of string to string init getAll($c, INTERFACE_PATH);
+    def rows as list of map of string to string init apiPrintSelect(
+        $c,
+        BONDING_PATH,
+        [".id", "name", "slaves"],
+        []);
     def parts as list of string init strings.split($membersCsv, ",");
+    # Only the members are looked up: /interface holds every dynamic PPP
+    # interface on a concentrator.
+    def queries as list of string init [];
+    for (def part in $parts) {
+        $queries[] = "?name=" + $part;
+    }
+    for (def i in 1..len($parts)) {
+        $queries[] = "?#|";
+    }
+    def ifaceRows as list of map of string to string init apiPrintSelect(
+        $c,
+        INTERFACE_PATH,
+        [".id", "name"],
+        $queries);
     for (def part in $parts) {
         if (len(findRowByField($ifaceRows, "name", $part)) == 0) {
             raiseError("the slave interface \"" + $part + "\" was not found on the router");

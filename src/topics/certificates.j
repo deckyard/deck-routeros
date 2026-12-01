@@ -185,13 +185,23 @@ export func enableLetsEncrypt(c as Client, dnsName as string) {
  * @param certPem {string} the certificate (chain) as PEM text
  * @param keyPem {string}  the private key as PEM text
  * @throws {Error} kind "routeros" on a bad name, a certificate PEM without
- *                 "BEGIN CERTIFICATE" or a key PEM without "PRIVATE KEY"
+ *                 "BEGIN CERTIFICATE", a key PEM without "PRIVATE KEY", or
+ *                 when `<name>.crt` or `<name>.key` already exists
  */
 export func importCertificatePem(c as Client, name as string, certPem as string, keyPem as string) {
     ensureName($name, "certificate");
     ensurePemCertificate($certPem);
     ensurePemKey($keyPem);
     def files as list of string init [$name + ".crt", $name + ".key"];
+    # The import writes, then deletes, these two files: one that is there
+    # already would be overwritten and lost.
+    for (def file in $files) {
+        if (len(fileRow($c, $file, [".id", "name"])) > 0) {
+            raiseError("the file \"" + $file +
+                "\" exists on the router; the import would overwrite " +
+                "and delete it - rename it or pick another certificate name");
+        }
+    }
     try {
         writeFileText($c, $files[0], $certPem);
         writeFileText($c, $files[1], $keyPem);
@@ -205,9 +215,15 @@ export func importCertificatePem(c as Client, name as string, certPem as string,
         discardFiles($c, $files);
         throw $e;
     }
-    for (def file in $files) {
-        removeFile($c, $file);
+    # The key first: it is the file that must not stay on flash. When its
+    # removal fails, the certificate file is still discarded.
+    try {
+        removeFile($c, $files[1]);
+    } catch (e) {
+        discardFiles($c, [$files[0]]);
+        throw $e;
     }
+    removeFile($c, $files[0]);
 }
 
 /**

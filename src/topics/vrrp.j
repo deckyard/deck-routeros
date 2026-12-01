@@ -111,9 +111,16 @@ export func setupVrrp(
     vrid as int,
     priority as int,
     virtualAddress as string) {
-    ensureCidr($virtualAddress);
+    ensureIpv4Cidr($virtualAddress, "virtual address");
     def id as string init addVrrp($c, $name, $interfaceName, $vrid, $priority);
-    add($c, IP_ADDRESS_PATH, {"address": $virtualAddress, "interface": $name});
+    try {
+        add($c, IP_ADDRESS_PATH, {"address": strings.trim($virtualAddress), "interface": $name});
+    } catch (e) {
+        # The instance was created just now: without its address it is
+        # half a setup, so it goes again.
+        remove($c, VRRP_PATH, $id);
+        throw $e;
+    }
     return $id;
 }
 
@@ -195,12 +202,17 @@ export func setVrrpPriority(c as Client, name as string, priority as int) {
  */
 export func removeVrrp(c as Client, name as string) {
     def id as string init requiredId($c, VRRP_PATH, $name, "VRRP interface");
-    def addrRows as list of map of string to string init getAll($c, IP_ADDRESS_PATH);
-    for (def row in $addrRows) {
+    def addrIds as list of string init [];
+    for (def row in apiPrintSelect(
+        $c,
+        IP_ADDRESS_PATH,
+        [".id", "interface", "dynamic"],
+        ["?interface=" + $name])) {
         if (rowValue($row, "interface") == $name and not rowBool($row, "dynamic")) {
-            remove($c, IP_ADDRESS_PATH, rowValue($row, ".id"));
+            $addrIds[] = rowValue($row, ".id");
         }
     }
+    removeMany($c, IP_ADDRESS_PATH, $addrIds);
     remove($c, VRRP_PATH, $id);
 }
 

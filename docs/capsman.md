@@ -5,8 +5,9 @@
 
 File: `src/topics/capsman.j`. Paths: legacy `/caps-man/*`
 (`CAPSMAN_PATH`, `CAPSMAN_REGISTRATION_PATH`, `CAPSMAN_REMOTE_PATH`),
-CAPsMANv2 `/interface/wifi/capsman`, `/interface/wifi/cap`
-(`WIFI_CAPSMAN_PATH`, `WIFI_CAP_PATH`).
+CAPsMANv2 `/interface/wifi/capsman`, `/interface/wifi/capsman/remote-cap`
+(`WIFI_CAPSMAN_PATH`, `WIFI_REMOTE_CAP_PATH`), and on an AP
+`/interface/wifi/cap` (`WIFI_CAP_PATH`).
 
 Reference: [cheatsheet](cheatsheet.md#capsman).
 

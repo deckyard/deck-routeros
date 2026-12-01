@@ -155,3 +155,11 @@ func failSetVrrpPriorityOwner() {
 func testSetVrrpPriorityRejectsOwnerPriority() {
     testing.assertThrows("failSetVrrpPriorityOwner", "routeros");
 }
+
+func failSetupVrrpIpv6() {
+    setupVrrp(offlineClient(), "vrrplan", "brlan", 10, 200, "fd00::1/64");
+}
+
+func testSetupVrrpRefusesIpv6() {
+    testing.assertThrows("failSetupVrrpIpv6", "routeros");
+}

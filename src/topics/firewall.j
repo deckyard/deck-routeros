@@ -518,6 +518,9 @@ func ensureAction(action as string) {
     }
 }
 
+# The protocols a src-port / dst-port match works with.
+def const PORT_PROTOCOLS as list of string init ["tcp", "udp", "udp-lite", "dccp", "sctp"];
+
 /**
  * Validate an IP protocol against the known RouterOS protocols.
  *
@@ -551,13 +554,18 @@ func ensureInputAccept(c as Client, comment as string, matchAttrs as map of stri
     if ($comment == "") {
         raiseError("the firewall rule comment must not be empty - it is the rule's handle");
     }
+    # Only an input accept counts: a rule of another chain or action that
+    # happens to carry the comment is left as it is.
     def rows as list of map of string to string init apiPrintWhere(
         $c,
         FIREWALL_PATH,
-        ["?comment=" + $comment]);
+        ["?comment=" + $comment, "?chain=" + CHAIN_INPUT, "?action=" + ACTION_ACCEPT]);
     def existing as map of string to string init findRowByField($rows, "comment", $comment);
     if (len($existing) > 0) {
         def changes as map of string to string init inputAcceptChanges($existing, $matchAttrs);
+        if (rowBool($existing, "disabled")) {
+            $changes["disabled"] = "no";
+        }
         if (len($changes) > 0) {
             set($c, FIREWALL_PATH, rowValue($existing, ".id"), $changes);
         }
@@ -681,6 +689,20 @@ func ruleAttrs(rule as FirewallRule) {
     ensureAction($rule.action);
     if (($rule.srcPort != "" or $rule.dstPort != "") and $rule.protocol == "") {
         raiseError("a port match needs a protocol - call withProtocol(rule, \"tcp\") or \"udp\" first");
+    }
+    # Fields set on the struct directly skip the with* checks: repeat them.
+    if ($rule.protocol != "") {
+        ensureProtocol($rule.protocol);
+    }
+    if (($rule.srcPort != "" or $rule.dstPort != "") and
+        not lists.contains(PORT_PROTOCOLS, $rule.protocol)) {
+        raiseError("protocol \"" + $rule.protocol + "\" has no ports - use one of: " +
+            strings.join(PORT_PROTOCOLS, ", "));
+    }
+    for (def spec in [$rule.srcPort, $rule.dstPort]) {
+        if ($spec != "") {
+            ensurePortSpec($spec);
+        }
     }
     def attrs as map of string to string init {"chain": $rule.chain, "action": $rule.action};
     if ($rule.protocol != "") {

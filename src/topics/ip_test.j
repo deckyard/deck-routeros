@@ -35,3 +35,28 @@ func failAddIpAddressNoPrefix() {
 func testAddIpAddressRejectsMissingPrefix() {
     testing.assertThrows("failAddIpAddressNoPrefix", "routeros");
 }
+
+func failAddIpAddressIpv6() {
+    addIpAddress(offlineClient(), "2001:db8::1/64", "ether1");
+}
+
+func testAddIpAddressRefusesIpv6() {
+    testing.assertThrows("failAddIpAddressIpv6", "routeros");
+}
+
+# A dynamic row with the same address is not the one to remove.
+func testRemoveIpAddressSkipsDynamic() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        IP_ADDRESS_PATH,
+        [
+            {".id": "*1", "address": "10.0.0.1/24", "interface": "ether1", "dynamic": "true"},
+            {".id": "*2", "address": "10.0.0.1/24", "interface": "ether2", "dynamic": "false"}
+        ]));
+    def c as Client init fakeClient($f);
+    removeIpAddress($c, " 10.0.0.1/24 ");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual(
+        fakeSentence($log, IP_ADDRESS_PATH + "/remove"),
+        IP_ADDRESS_PATH + "/remove =.id=*2");
+}

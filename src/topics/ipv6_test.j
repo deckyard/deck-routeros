@@ -190,3 +190,25 @@ func testSameInterfaceAddress() {
     testing.assertFalse(sameInterfaceAddress("garbage", "garbage"));
     testing.assertEqual(canonicalInterfaceAddress("10.0.0.1/24"), "10.0.0.1/24");
 }
+
+# An address with host bits is not "found" as an EUI-64 row of its network.
+func testRemoveIpv6AddressHostBitsNeedExactMatch() {
+    def r as FakeRouter init fakeWithRows(
+        fakeRouter(),
+        IPV6_ADDRESS_PATH,
+        [{".id": "*7", "address": "2001:db8:1::20c:42ff:fe12:3456/64", "eui-64": "true"}]);
+    def f as Fake init fakeStart($r);
+    def c as Client init fakeClient($f);
+    def got as string init "";
+    try {
+        removeIpv6Address($c, "2001:db8:1::99/64");
+    } catch (e) {
+        $got = $e.kind;
+    }
+    removeIpv6Address($c, "2001:db8:1::/64");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual($got, "routeros");
+    testing.assertEqual(
+        fakeSentences($log, "/ipv6/address/remove"),
+        ["/ipv6/address/remove =.id=*7"]);
+}

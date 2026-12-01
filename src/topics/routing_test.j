@@ -135,7 +135,11 @@ func testFindRoutingRuleRowMatchesBoth() {
         {".id": "*2", "src-address": "10.30.0.0/24", "table": "main"},
         {".id": "*3", "src-address": "10.40.0.0/24", "table": "backupisp"}
     ];
-    def row as map of string to string init findRoutingRuleRow($rows, "10.30.0.0/24", "backupisp");
+    def row as map of string to string init findRoutingRuleRow(
+        $rows,
+        "10.30.0.0/24",
+        "backupisp",
+        "");
     testing.assertEqual(rowValue($row, ".id"), "*1");
 }
 
@@ -143,7 +147,11 @@ func testFindRoutingRuleRowMissOnTableMismatch() {
     def rows as list of map of string to string init [
         {".id": "*1", "src-address": "10.30.0.0/24", "table": "backupisp"}
     ];
-    def row as map of string to string init findRoutingRuleRow($rows, "10.30.0.0/24", "otherisp");
+    def row as map of string to string init findRoutingRuleRow(
+        $rows,
+        "10.30.0.0/24",
+        "otherisp",
+        "");
     testing.assertEqual(len($row), 0);
 }
 
@@ -221,7 +229,9 @@ func testFindRoutingRuleRowPlainAddressMatchesHostPrefix() {
     def rows as list of map of string to string init [
         {".id": "*1", "src-address": "192.168.88.5/32", "table": "vpn"}
     ];
-    testing.assertEqual(rowValue(findRoutingRuleRow($rows, "192.168.88.5", "vpn"), ".id"), "*1");
+    testing.assertEqual(
+        rowValue(findRoutingRuleRow($rows, "192.168.88.5", "vpn", ""), ".id"),
+        "*1");
     testing.assertTrue(sameSource("2001:db8::5", "2001:DB8::5/128"));
     testing.assertFalse(sameSource("192.168.88.5", "192.168.88.0/24"));
 }
@@ -255,4 +265,72 @@ func testRemoveRouteQueriesDestinationOnly() {
     def log as list of string init fakeLog($c, $f);
     testing.assertTrue(fakeSaw($log, ROUTE_PATH + "/print ?dst-address=10.20.0.0/16"));
     testing.assertTrue(fakeSaw($log, ROUTE_PATH + "/remove =.id=*1"));
+}
+
+func ruleFake(rule as map of string to string) {
+    def r as FakeRouter init fakeWithRows(
+        fakeRouter(),
+        ROUTING_TABLE_PATH,
+        [{".id": "*1", "name": "vpn"}]);
+    return fakeWithRows($r, ROUTING_RULE_PATH, [$rule]);
+}
+
+# A "lookup" rule is not the "lookup-only-in-table" rule a kill switch needs.
+func testUseRoutingTableOnlyIgnoresLookupRule() {
+    def f as Fake init fakeStart(ruleFake({
+        ".id": "*3",
+        "src-address": "10.30.0.0/24",
+        "action": "lookup",
+        "table": "vpn"
+    }));
+    def c as Client init fakeClient($f);
+    def id as string init useRoutingTableOnly($c, "10.30.0.0/24", "vpn", "");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue($id != "*3");
+    testing.assertTrue(fakeSaw($log, ROUTING_RULE_PATH + "/add"));
+}
+
+# A rule that also matches a destination is a different rule.
+func testUseRoutingTableIgnoresNarrowerRule() {
+    def f as Fake init fakeStart(ruleFake({
+        ".id": "*3",
+        "src-address": "10.30.0.0/24",
+        "dst-address": "8.8.8.8/32",
+        "action": "lookup",
+        "table": "vpn"
+    }));
+    def c as Client init fakeClient($f);
+    useRoutingTable($c, "10.30.0.0/24", "vpn", "");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, ROUTING_RULE_PATH + "/add"));
+}
+
+# A disabled matching rule is switched on, not reported as working.
+func testUseRoutingTableEnablesDisabledRule() {
+    def f as Fake init fakeStart(ruleFake({
+        ".id": "*3",
+        "src-address": "10.30.0.0/24",
+        "action": "lookup",
+        "table": "vpn",
+        "disabled": "true"
+    }));
+    def c as Client init fakeClient($f);
+    testing.assertEqual(useRoutingTable($c, "10.30.0.0/24", "vpn", ""), "*3");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, ROUTING_RULE_PATH + "/set"));
+}
+
+# removeRoute acts on the main table, not a policy table's default route.
+func testRemoveRouteSkipsOtherTables() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        ROUTE_PATH,
+        [
+            {".id": "*9", "dst-address": "0.0.0.0/0", "routing-table": "backupisp"},
+            {".id": "*2", "dst-address": "0.0.0.0/0", "routing-table": "main"}
+        ]));
+    def c as Client init fakeClient($f);
+    removeRoute($c, "0.0.0.0/0");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual(fakeSentence($log, ROUTE_PATH + "/remove"), ROUTE_PATH + "/remove =.id=*2");
 }

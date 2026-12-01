@@ -831,3 +831,30 @@ func testQueryWordsOnSecretsAreRedacted() {
         " ?password=<redacted> ?name=bob ?#|");
     testing.assertEqual(formatQueriesFor("/interface", ["?name=ether1"]), " ?name=ether1");
 }
+
+func failRemoveCommaIds() {
+    remove(offlineClient(), FIREWALL_PATH, "*1,*2");
+}
+
+func failSetSpacedId() {
+    set(offlineClient(), FIREWALL_PATH, " *3", {"disabled": "yes"});
+}
+
+# One id names one item.
+func testIdsNameOneItem() {
+    testing.assertThrows("failRemoveCommaIds", "routeros");
+    testing.assertThrows("failSetSpacedId", "routeros");
+}
+
+# Secrets the attribute-name match missed before.
+func testMoreSecretsRedacted() {
+    testing.assertEqual(
+        loggedValueFor("/tool/fetch", "http-header-field", "Authorization: Bearer t"),
+        "<redacted>");
+    testing.assertEqual(
+        loggedValueFor("/interface/wireless/security-profiles/add", "static-key-0", "k"),
+        "<redacted>");
+    testing.assertEqual(loggedValueFor("/interface/macsec/add", "cak", "k"), "<redacted>");
+    testing.assertEqual(loggedValueFor("/system/ntp/key/add", "key", "k"), "<redacted>");
+    testing.assertEqual(loggedValueFor("/container/envs/add", "key", "TZ"), "TZ");
+}

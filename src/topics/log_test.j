@@ -190,3 +190,12 @@ func testRecentLogEntriesRequestsOnlyEntryProps() {
     testing.assertEqual($last[1].message, "c");
     testing.assertTrue(fakeSaw($log, LOG_PATH + "/print =.proplist=.id,time,topics,message"));
 }
+
+func failSetupRemoteLoggingBadTopics() {
+    setupRemoteLogging(offlineClient(), "10.0.0.9", 514, " , ");
+}
+
+# Bad topics are refused before the remote action is changed.
+func testSetupRemoteLoggingChecksTopicsFirst() {
+    testing.assertThrows("failSetupRemoteLoggingBadTopics", "routeros");
+}

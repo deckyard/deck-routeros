@@ -100,8 +100,11 @@ export func addToAddressList(
     comment as string) {
     ensureName($listName, "address list");
     def entry as string init normalizedListAddress($address);
-    def existing as map of string to string init addressListRow($c, $listName, $entry);
+    def existing as map of string to string init permanentListRow($c, $listName, $entry);
     if (len($existing) > 0) {
+        if (rowBool($existing, "disabled")) {
+            enable($c, ADDRESS_LIST_PATH, rowValue($existing, ".id"));
+        }
         return rowValue($existing, ".id");
     }
     def attrs as map of string to string init {"list": $listName, "address": $entry};
@@ -249,6 +252,32 @@ func addressListRow(c as Client, listName as string, address as string) {
 }
 
 /**
+ * Find the permanent entry of an address in a list: a timed or dynamic
+ * entry (`addToAddressListTimed`, a rule's `add-src-to-address-list`)
+ * expires and does not count.
+ *
+ * @param c {Client}         an open client
+ * @param listName {string}  the list to search
+ * @param address {string}   the normalized address to look for
+ * @return {map of string to string} the matching row, or an empty map
+ * @internal
+ */
+func permanentListRow(c as Client, listName as string, address as string) {
+    def rows as list of map of string to string init apiPrintWhere(
+        $c,
+        ADDRESS_LIST_PATH,
+        ["?list=" + $listName, "?address=" + $address]);
+    for (def row in $rows) {
+        if (rowValue($row, "list") == $listName and rowValue($row, "address") == $address and
+            not rowBool($row, "dynamic") and rowValue($row, "timeout") == "") {
+            return $row;
+        }
+    }
+    def none as map of string to string init {};
+    return $none;
+}
+
+/**
  * Distinct list names, in first-seen order.
  *
  * @param rows {list of map of string to string} address-list rows
@@ -257,9 +286,11 @@ func addressListRow(c as Client, listName as string, address as string) {
  */
 func distinctLists(rows as list of map of string to string) {
     def out as list of string init [];
+    def seen as map of string to bool init {};
     for (def row in $rows) {
         def name as string init rowValue($row, "list");
-        if ($name != "" and not lists.contains($out, $name)) {
+        if ($name != "" and not maps.has($seen, $name)) {
+            $seen[$name] = true;
             $out[] = $name;
         }
     }

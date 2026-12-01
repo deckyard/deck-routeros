@@ -209,3 +209,16 @@ func testEnsureWireguardKeyRejectsBadPadding() {
     testing.assertThrows("failWireguardKeyAllPadding", "routeros");
     testing.assertThrows("failWireguardKeyInnerPadding", "routeros");
 }
+
+func failRemoveWireguardPeerEmptyComment() {
+    removeWireguardPeerByComment(offlineClient(), "");
+}
+
+func failSetupWireguardServerIpv6() {
+    setupWireguardServer(offlineClient(), "wg1", 13231, "fd00::1/64");
+}
+
+func testWireguardGuards() {
+    testing.assertThrows("failRemoveWireguardPeerEmptyComment", "routeros");
+    testing.assertThrows("failSetupWireguardServerIpv6", "routeros");
+}

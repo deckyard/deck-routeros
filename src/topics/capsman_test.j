@@ -37,7 +37,7 @@ func noCapsmanFake() {
         "0",
         "no such command prefix");
     $r = fakeWithTrap($r, CAPSMAN_PATH + "/print", "0", "no such command prefix");
-    $r = fakeWithTrap($r, WIFI_CAP_PATH + "/print", "0", "no such command prefix");
+    $r = fakeWithTrap($r, WIFI_REMOTE_CAP_PATH + "/print", "0", "no such command prefix");
     return fakeWithTrap($r, CAPSMAN_REMOTE_PATH + "/print", "0", "no such command prefix");
 }
 
@@ -91,4 +91,26 @@ func testDisableCapsmanUsesTheV2Menu() {
     disableCapsman($c);
     def log as list of string init fakeLog($c, $f);
     testing.assertTrue(fakeSaw($log, "/interface/wifi/capsman/set =enabled=no"));
+}
+
+# The controller's APs are under remote-cap; /interface/wifi/cap is the
+# AP-side settings row.
+func testManagedApsReadsRemoteCaps() {
+    def r as FakeRouter init fakeWithRows(fakeRouter(), WIFI_CAPSMAN_PATH, [{"enabled": "true"}]);
+    $r = fakeWithRows($r, WIFI_CAP_PATH, [{"enabled": "false"}]);
+    $r = fakeWithRows(
+        $r,
+        WIFI_REMOTE_CAP_PATH,
+        [
+            {".id": "*1", "identity": "ap1", "address": "10.0.0.11"},
+            {".id": "*2", "identity": "ap2", "address": "10.0.0.12"},
+            {".id": "*3", "identity": "ap3", "address": "10.0.0.13"}
+        ]);
+    def f as Fake init fakeStart($r);
+    def c as Client init fakeClient($f);
+    def s as CapsmanStatus init capsmanStatus($c);
+    def aps as list of ManagedAp init managedAps($c);
+    fakeLog($c, $f);
+    testing.assertEqual($s.managedAps, 3);
+    testing.assertEqual(len($aps), 3);
 }

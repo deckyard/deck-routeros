@@ -57,6 +57,9 @@ export func conntrackSettings(c as Client) {
 }
 
 # The connection properties `Connection` folds; reads ask for these only.
+# The reply direction's ends, read to match NATed flows by host.
+def const REPLY_PROPS as list of string init ["reply-src-address", "reply-dst-address"];
+
 def const CONNECTION_PROPS as list of string init [
     ".id",
     "protocol",
@@ -94,7 +97,8 @@ export func connections(c as Client) {
  * List the connections from or to one host.
  *
  * The host part of "address:port" must equal the address exactly, so
- * "10.0.0.1" does not match 10.0.0.10. IPv4 only: IPv6 connections are
+ * "10.0.0.1" does not match 10.0.0.10. The reply direction counts too, so
+ * a port-forwarded flow to a LAN host is found by the LAN address. IPv4 only: IPv6 connections are
  * tracked under "/ipv6/firewall/connection".
  *
  * @param c {Client} an open client
@@ -108,7 +112,7 @@ export func connectionsFor(c as Client, address as string) {
     def rows as list of map of string to string init apiPrintSelect(
         $c,
         CONNECTION_PATH,
-        CONNECTION_PROPS,
+        lists.concat(CONNECTION_PROPS, REPLY_PROPS),
         []);
     def out as list of Connection init [];
     for (def row in $rows) {
@@ -140,7 +144,7 @@ export func dropConnectionsFor(c as Client, address as string) {
     def rows as list of map of string to string init apiPrintSelect(
         $c,
         CONNECTION_PATH,
-        [".id", "src-address", "dst-address"],
+        lists.concat([".id", "src-address", "dst-address"], REPLY_PROPS),
         []);
     def ids as list of string init [];
     for (def row in $rows) {
@@ -159,12 +163,18 @@ export func dropConnectionsFor(c as Client, address as string) {
  *
  * @param row {map of string to string} a connection row
  * @param host {string} the IPv4 address
- * @return {bool} true when either end's host part equals it
+ * @return {bool} true when either end's host part equals it, in the
+ *         original or the reply direction (a port-forwarded flow to a
+ *         LAN host shows the host only as the reply source)
  * @internal
  */
 func connectionTouches(row as map of string to string, host as string) {
-    return endpointHost(rowValue($row, "src-address")) == $host or
-        endpointHost(rowValue($row, "dst-address")) == $host;
+    for (def k in ["src-address", "dst-address", "reply-src-address", "reply-dst-address"]) {
+        if (endpointHost(rowValue($row, $k)) == $host) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

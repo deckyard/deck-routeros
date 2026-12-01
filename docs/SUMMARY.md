@@ -5,6 +5,7 @@
 # Getting started
 
 - [Core](core.md)
+- [Infrastructure as code](iac.md)
 
 # Interfaces and layer 2
 

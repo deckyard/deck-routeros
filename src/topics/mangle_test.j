@@ -158,3 +158,22 @@ func testSetupPacketMarkAddsOnlyMissingRule() {
     testing.assertEqual(len($adds), 1);
     testing.assertTrue(strings.contains($adds[0], "mark-packet"));
 }
+
+# The mangle helpers ask for their own comments only.
+func testMangleHelpersQueryByComment() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        MANGLE_PATH,
+        [
+            {".id": "*1", "comment": "mark: voip (connections)"},
+            {".id": "*2", "comment": "mark: voip (packets)"},
+            {".id": "*3", "comment": "unrelated"}
+        ]));
+    def c as Client init fakeClient($f);
+    removePacketMark($c, "voip");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertFalse(fakeSawExactly($log, MANGLE_PATH + "/print"));
+    testing.assertTrue(fakeSaw($log, MANGLE_PATH + "/remove =.id=*1"));
+    testing.assertTrue(fakeSaw($log, MANGLE_PATH + "/remove =.id=*2"));
+    testing.assertFalse(fakeSaw($log, MANGLE_PATH + "/remove =.id=*3"));
+}

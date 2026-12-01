@@ -88,9 +88,19 @@ export func natRules(c as Client) {
  */
 export func addMasquerade(c as Client, outInterface as string, comment as string) {
     requiredId($c, INTERFACE_PATH, $outInterface, "interface");
-    def rows as list of map of string to string init getAll($c, NAT_PATH);
+    def rows as list of map of string to string init apiPrintWhere(
+        $c,
+        NAT_PATH,
+        [
+            "?chain=" + CHAIN_SRCNAT,
+            "?action=" + ACTION_MASQUERADE,
+            "?out-interface=" + $outInterface
+        ]);
     def existing as map of string to string init findMasqueradeRow($rows, $outInterface);
     if (len($existing) > 0) {
+        if (rowBool($existing, "disabled")) {
+            enable($c, NAT_PATH, rowValue($existing, ".id"));
+        }
         return rowValue($existing, ".id");
     }
     def attrs as map of string to string init {
@@ -306,7 +316,8 @@ func natForward(
     ensureForwardProtocol($protocol);
     ensurePort($publicPort);
     ensurePort($toPort);
-    ensureIpAddress($toAddress);
+    # /ip/firewall/nat is IPv4 only.
+    ensureIpv4Address(strings.trim($toAddress), "forward target");
     return add(
         $c,
         NAT_PATH,

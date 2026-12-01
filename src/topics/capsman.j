@@ -17,8 +17,11 @@ export def const CAPSMAN_REMOTE_PATH as string init "/caps-man/remote-cap";
 /** RouterOS API path of the CAPsMANv2 manager (wifiwave2, RouterOS v7). */
 export def const WIFI_CAPSMAN_PATH as string init "/interface/wifi/capsman";
 
-/** RouterOS API path of the CAPsMANv2 managed remote APs. */
+/** RouterOS API path of an AP's own CAP client settings (v7, one row). */
 export def const WIFI_CAP_PATH as string init "/interface/wifi/cap";
+
+/** RouterOS API path of the APs a CAPsMANv2 controller manages. */
+export def const WIFI_REMOTE_CAP_PATH as string init "/interface/wifi/capsman/remote-cap";
 
 /**
  * The state of a CAPsMAN controller (either generation).
@@ -66,7 +69,7 @@ export func capsmanStatus(c as Client) {
         return CapsmanStatus{
             enabled: rowBool($v2, "enabled"),
             version: 2,
-            managedAps: countRows($c, WIFI_CAP_PATH)
+            managedAps: countRows($c, WIFI_REMOTE_CAP_PATH)
         };
     }
     def v1 as map of string to string init tryFirstRow($c, CAPSMAN_PATH);
@@ -130,7 +133,7 @@ export func disableCapsman(c as Client) {
  */
 export func managedAps(c as Client) {
     def out as list of ManagedAp init [];
-    def rows as list of map of string to string init tryGetAll($c, WIFI_CAP_PATH);
+    def rows as list of map of string to string init tryGetAll($c, WIFI_REMOTE_CAP_PATH);
     if (len($rows) == 0) {
         $rows = tryGetAll($c, CAPSMAN_REMOTE_PATH);
     }

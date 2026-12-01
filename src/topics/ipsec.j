@@ -177,13 +177,13 @@ export func setupIpsecTunnel(
             IPSEC_PEER_PATH,
             {"name": $name, "address": $remote, "exchange-mode": "ike2"});
     }
-    if (not hasPeerRow(getAll($c, IPSEC_IDENTITY_PATH), $name)) {
+    if (not hasPeerRow(peerRows($c, IPSEC_IDENTITY_PATH, $name), $name)) {
         add(
             $c,
             IPSEC_IDENTITY_PATH,
             {"peer": $name, "auth-method": "pre-shared-key", "secret": $psk});
     }
-    if (not hasPeerRow(getAll($c, IPSEC_POLICY_PATH), $name)) {
+    if (not hasPeerRow(peerRows($c, IPSEC_POLICY_PATH, $name), $name)) {
         add(
             $c,
             IPSEC_POLICY_PATH,
@@ -206,18 +206,12 @@ export func setupIpsecTunnel(
 export func teardownIpsecTunnel(c as Client, name as string) {
     ensureName($name, "IPsec tunnel");
     def found as int init 0;
-    def policyRows as list of map of string to string init getAll($c, IPSEC_POLICY_PATH);
-    for (def row in $policyRows) {
-        if (rowValue($row, "peer") == $name) {
-            remove($c, IPSEC_POLICY_PATH, rowValue($row, ".id"));
-            $found = $found + 1;
-        }
-    }
-    def identityRows as list of map of string to string init getAll($c, IPSEC_IDENTITY_PATH);
-    for (def row in $identityRows) {
-        if (rowValue($row, "peer") == $name) {
-            remove($c, IPSEC_IDENTITY_PATH, rowValue($row, ".id"));
-            $found = $found + 1;
+    for (def path in [IPSEC_POLICY_PATH, IPSEC_IDENTITY_PATH]) {
+        for (def row in peerRows($c, $path, $name)) {
+            if (rowValue($row, "peer") == $name) {
+                remove($c, $path, rowValue($row, ".id"));
+                $found = $found + 1;
+            }
         }
     }
     def peerId as string init idByName($c, IPSEC_PEER_PATH, $name);
@@ -225,19 +219,13 @@ export func teardownIpsecTunnel(c as Client, name as string) {
         remove($c, IPSEC_PEER_PATH, $peerId);
         $found = $found + 1;
     }
-    def natRows as list of map of string to string init getAll($c, NAT_PATH);
-    for (def row in $natRows) {
-        if (rowValue($row, "comment") == "ipsec: " + $name + " (nat bypass)") {
-            remove($c, NAT_PATH, rowValue($row, ".id"));
-            $found = $found + 1;
-        }
+    for (def row in commentRows($c, NAT_PATH, ["ipsec: " + $name + " (nat bypass)"])) {
+        remove($c, NAT_PATH, rowValue($row, ".id"));
+        $found = $found + 1;
     }
-    def fwRows as list of map of string to string init getAll($c, FIREWALL_PATH);
-    for (def row in $fwRows) {
-        if (strings.startsWith(rowValue($row, "comment"), "ipsec: " + $name + " (")) {
-            remove($c, FIREWALL_PATH, rowValue($row, ".id"));
-            $found = $found + 1;
-        }
+    for (def row in commentRows($c, FIREWALL_PATH, ipsecAcceptComments($name))) {
+        remove($c, FIREWALL_PATH, rowValue($row, ".id"));
+        $found = $found + 1;
     }
     if ($found == 0) {
         raiseError("no IPsec tunnel named \"" + $name + "\" was found");
@@ -256,10 +244,8 @@ export func teardownIpsecTunnel(c as Client, name as string) {
  * @internal
  */
 func ipsecNatBypass(c as Client, name as string, localSubnet as string, remoteSubnet as string) {
-    def rows as list of map of string to string init getAll($c, NAT_PATH);
     def comment as string init "ipsec: " + $name + " (nat bypass)";
-    def existing as map of string to string init findRowByField($rows, "comment", $comment);
-    if (len($existing) > 0) {
+    if (len(commentRows($c, NAT_PATH, [$comment])) > 0) {
         return;
     }
     def attrs as map of string to string init {
@@ -269,7 +255,9 @@ func ipsecNatBypass(c as Client, name as string, localSubnet as string, remoteSu
         "dst-address": $remoteSubnet,
         "comment": $comment
     };
-    def anchor as string init firstChainRowId($rows, CHAIN_SRCNAT);
+    def anchor as string init firstChainRowId(
+        apiPrintSelect($c, NAT_PATH, [".id", "chain"], ["?chain=" + CHAIN_SRCNAT]),
+        CHAIN_SRCNAT);
     if ($anchor != "") {
         $attrs["place-before"] = $anchor;
     }
@@ -287,7 +275,10 @@ func ipsecNatBypass(c as Client, name as string, localSubnet as string, remoteSu
  * @internal
  */
 func ipsecFirewallAccepts(c as Client, name as string, remote as string) {
-    def fwRows as list of map of string to string init getAll($c, FIREWALL_PATH);
+    def fwRows as list of map of string to string init commentRows(
+        $c,
+        FIREWALL_PATH,
+        ipsecAcceptComments($name));
     def kinds as list of string init ["ike", "nat-t", "esp"];
     for (def kind in $kinds) {
         def comment as string init "ipsec: " + $name + " (" + $kind + ")";
@@ -331,6 +322,34 @@ func firstChainRowId(rows as list of map of string to string, chain as string) {
         }
     }
     return "";
+}
+
+/**
+ * The identity or policy rows of one peer, filtered on the router.
+ *
+ * @param c {Client} an open client
+ * @param path {string} IPSEC_IDENTITY_PATH or IPSEC_POLICY_PATH
+ * @param name {string} the peer name
+ * @return {list of map of string to string} the rows (".id" and "peer")
+ * @internal
+ */
+func peerRows(c as Client, path as string, name as string) {
+    return apiPrintSelect($c, $path, [".id", "peer"], ["?peer=" + $name]);
+}
+
+/**
+ * The comments of the input accepts `ipsecFirewallAccepts` adds.
+ *
+ * @param name {string} the tunnel name
+ * @return {list of string} the ike, nat-t and esp comments
+ * @internal
+ */
+func ipsecAcceptComments(name as string) {
+    def out as list of string init [];
+    for (def kind in ["ike", "nat-t", "esp"]) {
+        $out[] = "ipsec: " + $name + " (" + $kind + ")";
+    }
+    return $out;
 }
 
 /**

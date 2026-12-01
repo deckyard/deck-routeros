@@ -113,27 +113,34 @@ export func l2tpClients(c as Client) {
 }
 
 /**
- * Dial out to a remote L2TP server.
+ * Dial out to a remote L2TP server over IPsec.
  *
- * When a client of that name exists, its id is returned and nothing is
- * changed.
+ * L2TP itself encrypts nothing: the PPP login and the tunnel traffic are
+ * protected by IPsec with the server's pre-shared key (`use-ipsec=yes`),
+ * as `enableL2tpServer` requires on the server side. When a client of
+ * that name exists, its id is returned and nothing is changed.
  *
  * @param c {Client} an open client
  * @param name {string} client interface name
  * @param serverAddress {string} server address or DNS name
  * @param user {string} login on the server
  * @param password {string} password for that login
+ * @param ipsecSecret {string} the server's IPsec pre-shared key
  * @return {string} the RouterOS id of the new or existing client
  * @throws {Error} kind "routeros" on an empty or spaced name or user, an
- *         empty password, or an empty or spaced server address
+ *         empty password or IPsec secret, or an empty or spaced server
+ *         address
  */
 export func addL2tpClient(
     c as Client,
     name as string,
     serverAddress as string,
     user as string,
-    password as string) {
-    def none as map of string to string init {};
+    password as string,
+    ipsecSecret as string) {
+    if (strings.trim($ipsecSecret) == "") {
+        raiseError("the L2TP IPsec secret must not be empty; addL2tpClientPlain dials without IPsec");
+    }
     return vpnClientAdd(
         $c,
         L2TP_CLIENT_PATH,
@@ -142,7 +149,39 @@ export func addL2tpClient(
         $serverAddress,
         $user,
         $password,
-        $none);
+        {"use-ipsec": "yes", "ipsec-secret": $ipsecSecret});
+}
+
+/**
+ * Dial out to a remote L2TP server without IPsec.
+ *
+ * The PPP login and all tunnel traffic travel unencrypted: only for a
+ * link that is protected otherwise (inside another tunnel, a lab). Else
+ * as `addL2tpClient`.
+ *
+ * @param c {Client} an open client
+ * @param name {string} client interface name
+ * @param serverAddress {string} server address or DNS name
+ * @param user {string} login on the server
+ * @param password {string} password for that login
+ * @return {string} the RouterOS id of the new or existing client
+ * @throws {Error} kind "routeros" as `addL2tpClient`
+ */
+export func addL2tpClientPlain(
+    c as Client,
+    name as string,
+    serverAddress as string,
+    user as string,
+    password as string) {
+    return vpnClientAdd(
+        $c,
+        L2TP_CLIENT_PATH,
+        "L2TP",
+        $name,
+        $serverAddress,
+        $user,
+        $password,
+        {"use-ipsec": "no"});
 }
 
 /**

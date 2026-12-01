@@ -164,3 +164,18 @@ func failAddPppoeServerSpacedService() {
 func testAddPppoeServerRejectsSpacedServiceName() {
     testing.assertThrows("failAddPppoeServerSpacedService", "routeros");
 }
+
+# kickPppUser asks the router for the one session, not the whole table.
+func testKickPppUserQueriesByName() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        PPP_ACTIVE_PATH,
+        [{".id": "*4", "name": "bob"}]));
+    def c as Client init fakeClient($f);
+    kickPppUser($c, "bob");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(strings.contains(
+        fakeSentence($log, PPP_ACTIVE_PATH + "/print"),
+        "?name=bob"));
+    testing.assertTrue(fakeSaw($log, PPP_ACTIVE_PATH + "/remove =.id=*4"));
+}

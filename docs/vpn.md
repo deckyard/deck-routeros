@@ -71,10 +71,15 @@ The router can be the client of someone else's server. Each client is
 an interface to route or bridge:
 
 ```jennifer
-mt.addL2tpClient($c, "l2tpto-hq", "vpn.example.org", "branch", "password");
+mt.addL2tpClient($c, "l2tpto-hq", "vpn.example.org", "branch", "password", "ipsec-psk");
 mt.addSstpClient($c, "sstpto-hq", "vpn.example.org", "branch", "password");
 mt.addOvpnClient($c, "ovpnto-hq", "vpn.example.org", "branch", "password");
 ```
+
+`addL2tpClient` dials with IPsec (`use-ipsec=yes` and the server's
+pre-shared key), which a server set up with `enableL2tpServer` requires;
+L2TP alone encrypts neither the login nor the traffic.
+`addL2tpClientPlain` dials without it, for a link protected otherwise.
 
 `addSstpClient` and `addOvpnClient` set `verify-server-certificate=yes`:
 the server's certificate must chain to a CA in the router's store

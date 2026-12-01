@@ -214,6 +214,8 @@ export func removeLoggingRule(c as Client, topics as string, action as string) {
 export func setupRemoteLogging(c as Client, address as string, port as int, topics as string) {
     ensureIpAddress($address);
     ensurePort($port);
+    # Checked before the remote action is changed, so bad topics change nothing.
+    normalizedLogTopics($topics);
     def actionId as string init requiredId($c, LOGGING_ACTION_PATH, "remote", "logging action");
     set(
         $c,

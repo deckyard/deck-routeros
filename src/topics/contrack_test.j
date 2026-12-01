@@ -107,3 +107,15 @@ func testEndpointHost() {
     testing.assertEqual(endpointHost("10.0.0.1:443"), "10.0.0.1");
     testing.assertEqual(endpointHost("10.0.0.1"), "10.0.0.1");
 }
+
+# A port-forwarded flow shows the LAN host only in the reply direction.
+func testConnectionTouchesReplyDirection() {
+    def row as map of string to string init {
+        "src-address": "198.51.100.9:50000",
+        "dst-address": "203.0.113.1:443",
+        "reply-src-address": "192.168.88.10:443",
+        "reply-dst-address": "198.51.100.9:50000"
+    };
+    testing.assertTrue(connectionTouches($row, "192.168.88.10"));
+    testing.assertFalse(connectionTouches($row, "192.168.88.11"));
+}

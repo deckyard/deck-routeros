@@ -75,3 +75,4 @@ include "topics/health_test.j";
 include "topics/container_test.j";
 include "topics/log_test.j";
 include "topics/system_test.j";
+include "topics/iac_test.j";

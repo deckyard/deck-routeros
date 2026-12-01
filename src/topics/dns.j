@@ -144,14 +144,27 @@ export func addDnsEntry(c as Client, name as string, address as string) {
 }
 
 /**
- * Remove a static DNS entry by its name.
+ * Remove the static DNS entries of a name: every one of them, so an A and
+ * an AAAA entry (`addDnsEntry` with an IPv4 and an IPv6 address) both go.
  *
  * @param c {Client}    an open client
- * @param name {string} DNS name of the entry
- * @throws {Error} kind "routeros" when no entry has that name
+ * @param name {string} DNS name of the entries
+ * @return {int} how many entries were removed
+ * @throws {Error} kind "routeros" on an empty or spaced name, or when no
+ *                 entry has that name
  */
 export func removeDnsEntry(c as Client, name as string) {
-    remove($c, DNS_STATIC_PATH, requiredId($c, DNS_STATIC_PATH, $name, "DNS entry"));
+    ensureName($name, "DNS entry");
+    def ids as list of string init [];
+    for (def row in apiPrintSelect($c, DNS_STATIC_PATH, [".id", "name"], ["?name=" + $name])) {
+        if (rowValue($row, "name") == $name) {
+            $ids[] = rowValue($row, ".id");
+        }
+    }
+    if (len($ids) == 0) {
+        raiseError("the DNS entry \"" + $name + "\" was not found on the router");
+    }
+    return removeMany($c, DNS_STATIC_PATH, $ids);
 }
 
 /**

@@ -173,14 +173,10 @@ func testSubjectAltNameForNamesAndAddresses() {
 
 func testImportCertificateRemovesFilesWhenImportFails() {
     def r as FakeRouter init fakeWithTrap(
-        fakeRouter(),
+        fakeStateful(fakeRouter()),
         "/certificate/import",
         "",
         "no certificates found");
-    $r = fakeWithRows(
-        $r,
-        FILE_PATH,
-        [{".id": "*7", "name": "web.crt"}, {".id": "*8", "name": "web.key"}]);
     def f as Fake init fakeStart($r);
     def c as Client init fakeClient($f);
     def got as string init "";
@@ -195,8 +191,57 @@ func testImportCertificateRemovesFilesWhenImportFails() {
     }
     def log as list of string init fakeLog($c, $f);
     testing.assertEqual($got, "mikrotik");
-    testing.assertTrue(fakeSaw($log, "/file/remove =.id=*7"));
-    testing.assertTrue(fakeSaw($log, "/file/remove =.id=*8"));
+    testing.assertTrue(fakeSaw($log, "/file/remove =.id=*F1"));
+    testing.assertTrue(fakeSaw($log, "/file/remove =.id=*F2"));
+}
+
+# Files of that name already on the router would be overwritten and then
+# deleted by the import: it refuses before writing.
+func testImportCertificateRefusesExistingFiles() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        FILE_PATH,
+        [{".id": "*8", "name": "web.key"}]));
+    def c as Client init fakeClient($f);
+    def got as string init "";
+    try {
+        importCertificatePem(
+            $c,
+            "web",
+            "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+            "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n");
+    } catch (e) {
+        $got = $e.kind;
+    }
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual($got, "routeros");
+    testing.assertFalse(fakeSaw($log, "/file/add"));
+    testing.assertFalse(fakeSaw($log, "/file/set"));
+}
+
+# After a successful import the key file is removed first; a failing
+# removal of it still discards the certificate file.
+func testImportCertificateRemovesKeyFirst() {
+    def r as FakeRouter init fakeWithTrap(fakeStateful(fakeRouter()), "/file/remove", "", "busy");
+    def f as Fake init fakeStart($r);
+    def c as Client init fakeClient($f);
+    try {
+        importCertificatePem(
+            $c,
+            "web",
+            "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+            "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n");
+    } catch (e) { # lint-disable: L103
+        # The trapped removal is rethrown; the log is what is checked.
+    }
+    def log as list of string init fakeLog($c, $f);
+    def removes as list of string init [];
+    for (def s in $log) {
+        if (strings.startsWith($s, "/file/remove")) {
+            $removes[] = $s;
+        }
+    }
+    testing.assertEqual($removes, ["/file/remove =.id=*F2", "/file/remove =.id=*F1"]);
 }
 
 func testDurationToDaysMoreForms() {

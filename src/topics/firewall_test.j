@@ -309,3 +309,63 @@ func testEnsureInputAcceptLeavesAMatchingRule() {
     testing.assertEqual($moved["dst-port"], "1702");
     testing.assertEqual(len($moved), 1);
 }
+
+# An input accept is only found among input accepts: a forward drop with
+# the same comment is not rewritten, and a disabled accept is switched on.
+func testEnsureInputAcceptLeavesOtherChains() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        FIREWALL_PATH,
+        [{".id": "*5", "chain": "forward", "action": "drop", "comment": "wireguard: wg0"}]));
+    def c as Client init fakeClient($f);
+    ensureInputAccept($c, "wireguard: wg0", {"protocol": "udp", "dst-port": "13231"});
+    def log as list of string init fakeLog($c, $f);
+    testing.assertFalse(fakeSaw($log, FIREWALL_PATH + "/set"));
+    testing.assertTrue(fakeSaw($log, FIREWALL_PATH + "/add"));
+}
+
+func testEnsureInputAcceptEnablesDisabledRule() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        FIREWALL_PATH,
+        [
+            {
+                ".id": "*5",
+                "chain": "input",
+                "action": "accept",
+                "protocol": "udp",
+                "dst-port": "13231",
+                "disabled": "true",
+                "comment": "wireguard: wg0"
+            }
+        ]));
+    def c as Client init fakeClient($f);
+    ensureInputAccept($c, "wireguard: wg0", {"protocol": "udp", "dst-port": "13231"});
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(strings.contains(fakeSentence($log, FIREWALL_PATH + "/set"), "=disabled=no"));
+}
+
+func failRuleIcmpWithPort() {
+    def r as FirewallRule init withProtocol(firewallRule(CHAIN_INPUT, ACTION_ACCEPT), "icmp");
+    $r.dstPort = "22";
+    ruleAttrs($r);
+}
+
+func failRuleBadProtocolField() {
+    def r as FirewallRule init firewallRule(CHAIN_INPUT, ACTION_ACCEPT);
+    $r.protocol = "tcpp";
+    ruleAttrs($r);
+}
+
+func failRuleBadPortField() {
+    def r as FirewallRule init withProtocol(firewallRule(CHAIN_INPUT, ACTION_ACCEPT), "tcp");
+    $r.dstPort = "22;80";
+    ruleAttrs($r);
+}
+
+# Fields set on the struct directly are checked like the with* setters.
+func testRuleAttrsRechecksFields() {
+    testing.assertThrows("failRuleIcmpWithPort", "routeros");
+    testing.assertThrows("failRuleBadProtocolField", "routeros");
+    testing.assertThrows("failRuleBadPortField", "routeros");
+}

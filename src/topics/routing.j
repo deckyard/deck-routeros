@@ -163,10 +163,11 @@ export func addDefaultRoute(c as Client, gateway as string, comment as string) {
 /**
  * Remove the static route to a destination.
  *
- * Dynamic routes are skipped. With several static routes to the same
- * destination (e.g. a backup with a higher distance) the first one listed
- * is removed; for another, pass its id from `routes` to the generic
- * `remove`.
+ * Only routes of the main table are considered; dynamic routes are
+ * skipped. With several static routes to the same destination (e.g. a
+ * backup with a higher distance) the first one listed is removed; for
+ * another, or one in another table, pass its id from `routes` to the
+ * generic `remove`.
  *
  * @param c {Client}          an open client
  * @param dstAddress {string} destination network in CIDR; host bits and
@@ -179,7 +180,7 @@ export func removeRoute(c as Client, dstAddress as string) {
 }
 
 /**
- * Switch the first static route to a destination on.
+ * Switch the first static route to a destination (main table) on.
  *
  * @param c {Client}          an open client
  * @param dstAddress {string} destination network in CIDR, as for `removeRoute`
@@ -191,7 +192,7 @@ export func enableRoute(c as Client, dstAddress as string) {
 }
 
 /**
- * Switch the first static route to a destination off; it is kept but
+ * Switch the first static route to a destination (main table) off; it is kept but
  * unused until enabled again.
  *
  * @param c {Client}          an open client
@@ -260,7 +261,8 @@ func routeAdd(
 }
 
 /**
- * Find the first static (non-dynamic) route row to a destination.
+ * Find the first static (non-dynamic) route row to a destination in the
+ * main table (v6 rows carry no table and count as main).
  *
  * @param rows {list of map of string to string} "/ip/route/print" rows
  * @param dstAddress {string} the destination network to look for,
@@ -270,8 +272,9 @@ func routeAdd(
  */
 func staticRouteRow(rows as list of map of string to string, dstAddress as string) {
     for (def row in $rows) {
+        def table as string init rowValue($row, "routing-table");
         if (sameNetwork(rowValue($row, "dst-address"), $dstAddress) and
-            not rowBool($row, "dynamic")) {
+            not rowBool($row, "dynamic") and ($table == "" or $table == "main")) {
             return $row;
         }
     }
@@ -472,7 +475,8 @@ export func removeRoutingRule(c as Client, srcAddress as string, table as string
     def row as map of string to string init findRoutingRuleRow(
         $rows,
         strings.trim($srcAddress),
-        $table);
+        $table,
+        "");
     if (len($row) == 0) {
         raiseError("no routing rule sends \"" + $srcAddress + "\" to table \"" + $table + "\"");
     }
@@ -506,8 +510,11 @@ func routingRuleAdd(
     ensureName($table, "routing table");
     ensureRoutingTable($c, $table);
     def rows as list of map of string to string init getAll($c, ROUTING_RULE_PATH);
-    def existing as map of string to string init findRoutingRuleRow($rows, $src, $table);
+    def existing as map of string to string init findRoutingRuleRow($rows, $src, $table, $action);
     if (len($existing) > 0) {
+        if (rowBool($existing, "disabled")) {
+            enable($c, ROUTING_RULE_PATH, rowValue($existing, ".id"));
+        }
         return rowValue($existing, ".id");
     }
     def attrs as map of string to string init {
@@ -544,17 +551,42 @@ func ensureRoutingTable(c as Client, table as string) {
  * @param src {string}   the source address/network; a plain address
  *        equals its /32 (or /128), host bits and case are ignored
  * @param table {string} the table name
- * @return {map of string to string} the matching row, or an empty map
+ * @param action {string} the rule's action, "" for any
+ * @return {map of string to string} the matching row, or an empty map;
+ *         a rule that also matches on a destination, an interface or a
+ *         routing mark is a different rule and never matches
  * @internal
  */
-func findRoutingRuleRow(rows as list of map of string to string, src as string, table as string) {
+func findRoutingRuleRow(
+    rows as list of map of string to string,
+    src as string,
+    table as string,
+    action as string) {
     for (def row in $rows) {
-        if (sameSource(rowValue($row, "src-address"), $src) and rowValue($row, "table") == $table) {
+        if (sameSource(rowValue($row, "src-address"), $src) and
+            rowValue($row, "table") == $table and
+            ($action == "" or rowValue($row, "action") == $action) and sourceOnlyRule($row)) {
             return $row;
         }
     }
     def none as map of string to string init {};
     return $none;
+}
+
+/**
+ * Whether a rule matches on its source alone, as the deck creates them.
+ *
+ * @param row {map of string to string} a "/routing/rule/print" row
+ * @return {bool} true without a destination, interface or routing mark
+ * @internal
+ */
+func sourceOnlyRule(row as map of string to string) {
+    for (def k in ["dst-address", "interface", "routing-mark"]) {
+        if (rowValue($row, $k) != "") {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**

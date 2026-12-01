@@ -206,10 +206,16 @@ export func pppActive(c as Client) {
  *
  * @param c {Client}    an open client
  * @param name {string} login whose session to end
- * @throws {Error} kind "routeros" when that login has no active session
+ * @throws {Error} kind "routeros" on an empty or spaced name, or when that
+ *                 login has no active session
  */
 export func kickPppUser(c as Client, name as string) {
-    def rows as list of map of string to string init getAll($c, PPP_ACTIVE_PATH);
+    ensureName($name, "PPP login");
+    def rows as list of map of string to string init apiPrintSelect(
+        $c,
+        PPP_ACTIVE_PATH,
+        [".id", "name"],
+        ["?name=" + $name]);
     def row as map of string to string init findRowByField($rows, "name", $name);
     if (len($row) == 0) {
         raiseError("\"" + $name + "\" has no active PPP session");
