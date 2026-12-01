@@ -14,13 +14,17 @@ validated before anything is sent; local validation failures throw
 `mikrotik.MikrotikError` (kind `"mikrotik"`), and a router that cannot be
 reached `net.NetError` (kind `"net"`).
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 **Infrastructure as Code (IaC).** A router's configuration becomes a Jennifer
 program: kept in version control, reviewed, and re-run like any other code.
 Many `add*` and `setup*` helpers are idempotent (by name, interface or
 comment; the [cheatsheet](docs/cheatsheet.md) says which), so a script can be
 applied again to bring a router back to the configuration it describes; the
-others add a new item on every run. There is no plan or diff step: the deck
-applies what the script says and does not detect drift.
+others add a new item on every run. `plan` and `apply` work from a desired
+state instead: they list and send the changes that bring the rows the program
+owns there, undo them when a step fails, and find drift
+([Infrastructure as code](docs/iac.md)).
 
 ## Install
 
