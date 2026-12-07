@@ -201,12 +201,12 @@ offline-testable path is validation) are not called from any overlay;
 
 ## Dependencies
 
-- The `@deckyard/mikrotik` deck (`^0.5.0`) for the binary API: its
+- The `@deckyard/mikrotik` deck (`^0.6.0`) for the binary API: its
   `Options.allowInsecureAuth` and `MikrotikError` as a thrown struct.
 - The bundled `ipnet` module.
 - `net.NetError` and the `"net"` kind for transport failures (`jennifer`'s
   M28.65, transport errors have their own kind).
 - The 0.26 certificate API the certificates topic uses.
-- Floor `>=0.28.0`, the floor of the `@deckyard/mikrotik` release with the
-  session and deadline fixes. The UTF-8 codecs of `encoding.encode` /
+- Floor `>=0.29.0`, the floor of `@deckyard/mikrotik` 0.6.0, the release
+  with the session and deadline fixes. The UTF-8 codecs of `encoding.encode` /
   `decode` and `strings.replicate` arrived in 0.27.0.
