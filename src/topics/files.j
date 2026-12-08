@@ -32,7 +32,7 @@ export def struct RouterFile {
  * @param c {Client} an open client
  * @return {list of RouterFile} all files and directories
  */
-export func files(c as Client) {
+export func files(c as Client) as list of RouterFile {
     def rows as list of map of string to string init apiPrintSelect(
         $c,
         FILE_PATH,
@@ -59,7 +59,7 @@ export func files(c as Client) {
  * @throws {Error} kind "routeros" on a bad name or when the file did
  *                 not appear (e.g. storage full)
  */
-export func saveBackup(c as Client, name as string) {
+export func saveBackup(c as Client, name as string) as null {
     ensureName($name, "backup");
     apiRun($c, "/system/backup/save", {"name": $name});
     ensureBackupExists($c, $name);
@@ -74,7 +74,7 @@ export func saveBackup(c as Client, name as string) {
  * @throws {Error} kind "routeros" on a bad name, an empty password, or
  *                 when the file did not appear
  */
-export func saveBackupWith(c as Client, name as string, password as string) {
+export func saveBackupWith(c as Client, name as string, password as string) as null {
     ensureName($name, "backup");
     if (strings.trim($password) == "") {
         raiseError("the backup password must not be empty - use saveBackup for an unencrypted backup");
@@ -94,7 +94,7 @@ export func saveBackupWith(c as Client, name as string, password as string) {
  * @return {string} the contents ("" when the file is too large to expose)
  * @throws {Error} kind "routeros" when no such file exists
  */
-export func readFileText(c as Client, name as string) {
+export func readFileText(c as Client, name as string) as string {
     def row as map of string to string init fileRow($c, $name, []);
     if (len($row) == 0) {
         raiseError("the file \"" + $name + "\" was not found on the router");
@@ -112,7 +112,7 @@ export func readFileText(c as Client, name as string) {
  * @param contents {string} the text to write
  * @throws {Error} kind "routeros" on a bad name
  */
-export func writeFileText(c as Client, name as string, contents as string) {
+export func writeFileText(c as Client, name as string, contents as string) as null {
     ensureName($name, "file");
     def existing as map of string to string init fileRow($c, $name, [".id", "name"]);
     if (len($existing) > 0) {
@@ -129,7 +129,7 @@ export func writeFileText(c as Client, name as string, contents as string) {
  * @param name {string} the file name (with extension)
  * @throws {Error} kind "routeros" when no such file exists
  */
-export func removeFile(c as Client, name as string) {
+export func removeFile(c as Client, name as string) as null {
     if (not removeFileIfPresent($c, $name)) {
         raiseError("the file \"" + $name + "\" was not found on the router");
     }

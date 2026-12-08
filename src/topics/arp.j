@@ -45,7 +45,7 @@ export def struct ArpEntry {
  * @param c {Client} an open client
  * @return {list of ArpEntry} dynamic and static entries
  */
-export func arpTable(c as Client) {
+export func arpTable(c as Client) as list of ArpEntry {
     def rows as list of map of string to string init getAll($c, ARP_PATH);
     def out as list of ArpEntry init [];
     for (def row in $rows) {
@@ -61,7 +61,7 @@ export func arpTable(c as Client) {
  * @param interfaceName {string} interface or bridge to filter for
  * @return {list of ArpEntry} that interface's entries
  */
-export func arpTableOn(c as Client, interfaceName as string) {
+export func arpTableOn(c as Client, interfaceName as string) as list of ArpEntry {
     def out as list of ArpEntry init [];
     if ($interfaceName == "") {
         return $out;
@@ -90,7 +90,7 @@ export func arpTableOn(c as Client, interfaceName as string) {
  *         entry
  * @throws {Error} kind "routeros" on a malformed or IPv6 address
  */
-export func macForAddress(c as Client, address as string) {
+export func macForAddress(c as Client, address as string) as string {
     def target as string init strings.trim($address);
     ensureIpv4Address($target, "ARP address");
     def rows as list of map of string to string init apiPrintWhere(
@@ -116,7 +116,7 @@ export func macForAddress(c as Client, address as string) {
  * @return {list of string} its IP addresses in table order, possibly empty
  * @throws {Error} kind "routeros" on a malformed MAC
  */
-export func addressesForMac(c as Client, mac as string) {
+export func addressesForMac(c as Client, mac as string) as list of string {
     ensureMac($mac);
     def rows as list of map of string to string init apiPrintWhere(
         $c,
@@ -145,7 +145,11 @@ export func addressesForMac(c as Client, mac as string) {
  * @example
  *   mt.addStaticArp($c, "192.168.88.50", "AA:BB:CC:DD:EE:FF", "brlan");
  */
-export func addStaticArp(c as Client, address as string, mac as string, interfaceName as string) {
+export func addStaticArp(
+    c as Client,
+    address as string,
+    mac as string,
+    interfaceName as string) as string {
     def target as string init strings.trim($address);
     ensureIpv4Address($target, "ARP address");
     ensureMac($mac);
@@ -178,7 +182,7 @@ export func addStaticArp(c as Client, address as string, mac as string, interfac
  * @throws {Error} kind "routeros" on a malformed or IPv6 address, or when
  *                 the table has no entry for it
  */
-export func removeArpEntry(c as Client, address as string) {
+export func removeArpEntry(c as Client, address as string) as null {
     def target as string init strings.trim($address);
     ensureIpv4Address($target, "ARP address");
     def rows as list of map of string to string init apiPrintWhere(
@@ -205,7 +209,7 @@ export func removeArpEntry(c as Client, address as string) {
  * @return {int} number of entries removed
  * @throws {Error} kind "routeros" on an empty or spaced interface name
  */
-export func flushArp(c as Client, interfaceName as string) {
+export func flushArp(c as Client, interfaceName as string) as int {
     ensureName($interfaceName, "interface");
     def rows as list of map of string to string init apiPrintSelect(
         $c,

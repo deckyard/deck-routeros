@@ -59,7 +59,7 @@ export def struct Bond {
  * @param c {Client} an open client
  * @return {list of Bond} all bonds
  */
-export func bonds(c as Client) {
+export func bonds(c as Client) as list of Bond {
     def rows as list of map of string to string init getAll($c, BONDING_PATH);
     def out as list of Bond init [];
     for (def row in $rows) {
@@ -76,7 +76,7 @@ export func bonds(c as Client) {
  * @return {Bond} the bond
  * @throws {Error} kind "routeros" when no bond has that name
  */
-export func bondByName(c as Client, name as string) {
+export func bondByName(c as Client, name as string) as Bond {
     def row as map of string to string init findByName($c, BONDING_PATH, $name);
     if (len($row) == 0) {
         raiseError("the bond \"" + $name + "\" was not found on the router");
@@ -100,7 +100,7 @@ export func bondByName(c as Client, name as string) {
  * @return {string} the RouterOS id of the new bond
  * @throws {Error} kind "routeros" on a bad name, mode, or slave list
  */
-export func addBond(c as Client, name as string, slaves as string, mode as string) {
+export func addBond(c as Client, name as string, slaves as string, mode as string) as string {
     ensureName($name, "bond");
     ensureBondMode($mode);
     def members as string init normalizedSlaves($slaves);
@@ -126,7 +126,7 @@ export func addBond(c as Client, name as string, slaves as string, mode as strin
  *   mt.addLacpBond($c, "bondtrunk", "ether1,ether2");
  *   mt.addBridgePort($c, "brlan", "bondtrunk");
  */
-export func addLacpBond(c as Client, name as string, slaves as string) {
+export func addLacpBond(c as Client, name as string, slaves as string) as string {
     return addBond($c, $name, $slaves, BOND_LACP);
 }
 
@@ -146,7 +146,11 @@ export func addLacpBond(c as Client, name as string, slaves as string) {
  * @example
  *   mt.addFailoverBond($c, "bonduplink", "ether1,ether2", "ether1");
  */
-export func addFailoverBond(c as Client, name as string, slaves as string, primary as string) {
+export func addFailoverBond(
+    c as Client,
+    name as string,
+    slaves as string,
+    primary as string) as string {
     ensureName($name, "bond");
     def members as string init normalizedSlaves($slaves);
     def preferred as string init strings.trim($primary);
@@ -169,7 +173,7 @@ export func addFailoverBond(c as Client, name as string, slaves as string, prima
  * @param slaves {string} the new member list, comma-separated
  * @throws {Error} kind "routeros" on an unknown bond or a bad slave list
  */
-export func setBondSlaves(c as Client, name as string, slaves as string) {
+export func setBondSlaves(c as Client, name as string, slaves as string) as null {
     def id as string init requiredId($c, BONDING_PATH, $name, "bond");
     def members as string init normalizedSlaves($slaves);
     ensureSlavesFree($c, $members, $name);
@@ -186,7 +190,7 @@ export func setBondSlaves(c as Client, name as string, slaves as string) {
  * @param name {string} the bond's name
  * @throws {Error} kind "routeros" when no bond has that name
  */
-export func removeBond(c as Client, name as string) {
+export func removeBond(c as Client, name as string) as null {
     remove($c, BONDING_PATH, requiredId($c, BONDING_PATH, $name, "bond"));
 }
 
@@ -197,7 +201,7 @@ export func removeBond(c as Client, name as string) {
  * @param name {string} the bond's name
  * @throws {Error} kind "routeros" when no bond has that name
  */
-export func enableBond(c as Client, name as string) {
+export func enableBond(c as Client, name as string) as null {
     enable($c, BONDING_PATH, requiredId($c, BONDING_PATH, $name, "bond"));
 }
 
@@ -208,7 +212,7 @@ export func enableBond(c as Client, name as string) {
  * @param name {string} the bond's name
  * @throws {Error} kind "routeros" when no bond has that name
  */
-export func disableBond(c as Client, name as string) {
+export func disableBond(c as Client, name as string) as null {
     disable($c, BONDING_PATH, requiredId($c, BONDING_PATH, $name, "bond"));
 }
 

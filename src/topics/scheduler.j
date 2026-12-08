@@ -42,7 +42,7 @@ export def struct ScheduledTask {
  * @param c {Client} an open client
  * @return {list of ScheduledTask} every scheduler entry
  */
-export func scheduledTasks(c as Client) {
+export func scheduledTasks(c as Client) as list of ScheduledTask {
     def rows as list of map of string to string init getAll($c, SCHEDULER_PATH);
     def out as list of ScheduledTask init [];
     for (def row in $rows) {
@@ -69,7 +69,11 @@ export func scheduledTasks(c as Client) {
  * @example
  *   mt.scheduleScript($c, "reboot-nightly", "1d", "/system reboot");
  */
-export func scheduleScript(c as Client, name as string, interval as string, source as string) {
+export func scheduleScript(
+    c as Client,
+    name as string,
+    interval as string,
+    source as string) as string {
     ensureName($name, "task");
     def every as string init strings.trim($interval);
     ensureSchedulerInterval($every);
@@ -90,7 +94,11 @@ export func scheduleScript(c as Client, name as string, interval as string, sour
  * @example
  *   mt.scheduleDaily($c, "nightly-backup", "03:00:00", "/system backup save name=nightly");
  */
-export func scheduleDaily(c as Client, name as string, startTime as string, source as string) {
+export func scheduleDaily(
+    c as Client,
+    name as string,
+    startTime as string,
+    source as string) as string {
     ensureName($name, "task");
     def at as string init strings.trim($startTime);
     ensureClockTime($at);
@@ -110,7 +118,7 @@ export func scheduleDaily(c as Client, name as string, startTime as string, sour
  * @return {string} the RouterOS id of the new task
  * @throws {Error} kind "routeros" on a bad name or an empty source
  */
-export func scheduleAtStartup(c as Client, name as string, source as string) {
+export func scheduleAtStartup(c as Client, name as string, source as string) as string {
     ensureName($name, "task");
     ensureScriptSource($source);
     return add(
@@ -126,7 +134,7 @@ export func scheduleAtStartup(c as Client, name as string, source as string) {
  * @param name {string} task name
  * @throws {Error} kind "routeros" when no task has that name
  */
-export func removeScheduledTask(c as Client, name as string) {
+export func removeScheduledTask(c as Client, name as string) as null {
     remove($c, SCHEDULER_PATH, requiredId($c, SCHEDULER_PATH, $name, "scheduled task"));
 }
 
@@ -137,7 +145,7 @@ export func removeScheduledTask(c as Client, name as string) {
  * @param name {string} task name
  * @throws {Error} kind "routeros" when no task has that name
  */
-export func enableScheduledTask(c as Client, name as string) {
+export func enableScheduledTask(c as Client, name as string) as null {
     enable($c, SCHEDULER_PATH, requiredId($c, SCHEDULER_PATH, $name, "scheduled task"));
 }
 
@@ -148,7 +156,7 @@ export func enableScheduledTask(c as Client, name as string) {
  * @param name {string} task name
  * @throws {Error} kind "routeros" when no task has that name
  */
-export func disableScheduledTask(c as Client, name as string) {
+export func disableScheduledTask(c as Client, name as string) as null {
     disable($c, SCHEDULER_PATH, requiredId($c, SCHEDULER_PATH, $name, "scheduled task"));
 }
 

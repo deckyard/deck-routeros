@@ -43,7 +43,7 @@ export def struct RadiusServer {
  * @param c {Client} an open client
  * @return {list of RadiusServer} all servers
  */
-export func radiusServers(c as Client) {
+export func radiusServers(c as Client) as list of RadiusServer {
     def rows as list of map of string to string init getAll($c, RADIUS_PATH);
     def out as list of RadiusServer init [];
     for (def row in $rows) {
@@ -78,7 +78,7 @@ export func addRadiusServer(
     address as string,
     secret as string,
     services as string,
-    comment as string) {
+    comment as string) as string {
     def server as string init strings.trim($address);
     ensureIpAddress($server);
     if (strings.trim($secret) == "") {
@@ -108,7 +108,7 @@ export func addRadiusServer(
  * @param address {string} the server's address
  * @throws {Error} kind "routeros" when no server has that address
  */
-export func removeRadiusServer(c as Client, address as string) {
+export func removeRadiusServer(c as Client, address as string) as null {
     def rows as list of map of string to string init getAll($c, RADIUS_PATH);
     def row as map of string to string init findRowByField(
         $rows,

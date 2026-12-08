@@ -49,7 +49,7 @@ export def struct SnmpCommunity {
  * @param c {Client} an open client
  * @return {SnmpSettings} the agent state
  */
-export func snmpSettings(c as Client) {
+export func snmpSettings(c as Client) as SnmpSettings {
     return snmpFromRow(singleRow($c, SNMP_PATH));
 }
 
@@ -60,7 +60,7 @@ export func snmpSettings(c as Client) {
  * @return {list of SnmpCommunity} all communities, including the default
  *         "public" when it exists
  */
-export func snmpCommunities(c as Client) {
+export func snmpCommunities(c as Client) as list of SnmpCommunity {
     def rows as list of map of string to string init getAll($c, SNMP_COMMUNITY_PATH);
     def out as list of SnmpCommunity init [];
     for (def row in $rows) {
@@ -90,7 +90,7 @@ export func snmpCommunities(c as Client) {
  *   mt.enableSnmp($c, "mon4711", "10.0.9.0/24");
  *   mt.setSnmpInfo($c, "noc@example.org", "rack 3, office Berlin");
  */
-export func enableSnmp(c as Client, community as string, addresses as string) {
+export func enableSnmp(c as Client, community as string, addresses as string) as string {
     ensureName($community, "SNMP community");
     def attrs as map of string to string init {
         "addresses": snmpAllowedAddresses($addresses),
@@ -115,7 +115,7 @@ export func enableSnmp(c as Client, community as string, addresses as string) {
  * @param contact {string}  whom to contact (e.g. "noc@example.org")
  * @param location {string} where the router is (e.g. "rack 3, office Berlin")
  */
-export func setSnmpInfo(c as Client, contact as string, location as string) {
+export func setSnmpInfo(c as Client, contact as string, location as string) as null {
     apiRun($c, SNMP_PATH + "/set", {"contact": $contact, "location": $location});
 }
 
@@ -124,7 +124,7 @@ export func setSnmpInfo(c as Client, contact as string, location as string) {
  *
  * @param c {Client} an open client
  */
-export func disableSnmp(c as Client) {
+export func disableSnmp(c as Client) as null {
     apiRun($c, SNMP_PATH + "/set", {"enabled": "no"});
 }
 

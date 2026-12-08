@@ -60,7 +60,7 @@ export def struct LteStatus {
  * @param c {Client} an open client
  * @return {list of LteInterface} all LTE interfaces
  */
-export func lteInterfaces(c as Client) {
+export func lteInterfaces(c as Client) as list of LteInterface {
     def out as list of LteInterface init [];
     def rows as list of map of string to string init optionalMenuRows($c, LTE_PATH);
     for (def row in $rows) {
@@ -84,7 +84,7 @@ export func lteInterfaces(c as Client) {
  *   def s as mt.LteStatus init mt.lteStatus($c, "lte1");
  *   io.printf("%s on %s: RSRP %s\n", $s.status, $s.operator, $s.rsrp);
  */
-export func lteStatus(c as Client, name as string) {
+export func lteStatus(c as Client, name as string) as LteStatus {
     requiredId($c, LTE_PATH, $name, "LTE interface");
     def rows as list of map of string to string init apiTalk(
         $c,
@@ -107,7 +107,7 @@ export func lteStatus(c as Client, name as string) {
  * @example
  *   mt.setLteApn($c, "lte1", "internet");
  */
-export func setLteApn(c as Client, interfaceName as string, apn as string) {
+export func setLteApn(c as Client, interfaceName as string, apn as string) as null {
     def profile as string init strings.trim($apn);
     if ($profile == "") {
         raiseError("the APN must not be empty - it comes from your mobile carrier");
@@ -130,7 +130,7 @@ export func setLteApn(c as Client, interfaceName as string, apn as string) {
  * @param name {string} the LTE interface
  * @throws {Error} kind "routeros" when no LTE interface has that name
  */
-export func enableLte(c as Client, name as string) {
+export func enableLte(c as Client, name as string) as null {
     enable($c, LTE_PATH, requiredId($c, LTE_PATH, $name, "LTE interface"));
 }
 
@@ -141,7 +141,7 @@ export func enableLte(c as Client, name as string) {
  * @param name {string} the LTE interface
  * @throws {Error} kind "routeros" when no LTE interface has that name
  */
-export func disableLte(c as Client, name as string) {
+export func disableLte(c as Client, name as string) as null {
     disable($c, LTE_PATH, requiredId($c, LTE_PATH, $name, "LTE interface"));
 }
 

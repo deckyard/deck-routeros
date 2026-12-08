@@ -66,7 +66,7 @@ export def struct LoggingRule {
  * @return {list of LogEntry} the buffered entries
  * @throws {Error} kind "limit" when the buffer exceeds the reply cap
  */
-export func logEntries(c as Client) {
+export func logEntries(c as Client) as list of LogEntry {
     def rows as list of map of string to string init apiPrintSelect($c, LOG_PATH, LOG_PROPS, []);
     def out as list of LogEntry init [];
     for (def row in $rows) {
@@ -87,7 +87,7 @@ export func logEntries(c as Client) {
  * @throws {Error} kind "routeros" on a count below 1, kind "limit" as
  *         `logEntries`
  */
-export func recentLogEntries(c as Client, count as int) {
+export func recentLogEntries(c as Client, count as int) as list of LogEntry {
     if ($count < 1) {
         raiseError("the entry count must be at least 1");
     }
@@ -101,7 +101,7 @@ export func recentLogEntries(c as Client, count as int) {
  * @param topic {string} topic such as "firewall", "dhcp", "wireless"
  * @return {list of LogEntry} matching entries, oldest first
  */
-export func logEntriesWithTopic(c as Client, topic as string) {
+export func logEntriesWithTopic(c as Client, topic as string) as list of LogEntry {
     def all as list of LogEntry init logEntries($c);
     def out as list of LogEntry init [];
     for (def entry in $all) {
@@ -118,7 +118,7 @@ export func logEntriesWithTopic(c as Client, topic as string) {
  * @param c {Client} an open client
  * @return {list of LogEntry} the problem entries, oldest first
  */
-export func logErrors(c as Client) {
+export func logErrors(c as Client) as list of LogEntry {
     def all as list of LogEntry init logEntries($c);
     def out as list of LogEntry init [];
     for (def entry in $all) {
@@ -135,7 +135,7 @@ export func logErrors(c as Client) {
  * @param c {Client} an open client
  * @return {list of LoggingRule} every rule
  */
-export func loggingRules(c as Client) {
+export func loggingRules(c as Client) as list of LoggingRule {
     def rows as list of map of string to string init getAll($c, LOGGING_PATH);
     def out as list of LoggingRule init [];
     for (def row in $rows) {
@@ -162,7 +162,7 @@ export func loggingRules(c as Client) {
  * @example
  *   mt.addLoggingRule($c, "firewall", "disk");
  */
-export func addLoggingRule(c as Client, topics as string, action as string) {
+export func addLoggingRule(c as Client, topics as string, action as string) as string {
     def wanted as string init normalizedLogTopics($topics);
     requiredId($c, LOGGING_ACTION_PATH, $action, "logging action");
     def rows as list of map of string to string init getAll($c, LOGGING_PATH);
@@ -185,7 +185,7 @@ export func addLoggingRule(c as Client, topics as string, action as string) {
  * @throws {Error} kind "routeros" on a malformed topics list or when no
  *         such rule exists
  */
-export func removeLoggingRule(c as Client, topics as string, action as string) {
+export func removeLoggingRule(c as Client, topics as string, action as string) as null {
     def wanted as string init normalizedLogTopics($topics);
     def rows as list of map of string to string init getAll($c, LOGGING_PATH);
     def row as map of string to string init findLoggingRow($rows, $wanted, $action);
@@ -211,7 +211,11 @@ export func removeLoggingRule(c as Client, topics as string, action as string) {
  * @example
  *   mt.setupRemoteLogging($c, "192.168.88.40", 514, "info,warning,error,critical");
  */
-export func setupRemoteLogging(c as Client, address as string, port as int, topics as string) {
+export func setupRemoteLogging(
+    c as Client,
+    address as string,
+    port as int,
+    topics as string) as string {
     ensureIpAddress($address);
     ensurePort($port);
     # Checked before the remote action is changed, so bad topics change nothing.

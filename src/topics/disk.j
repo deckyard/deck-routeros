@@ -55,7 +55,7 @@ export def struct Disk {
  * @param c {Client} an open client
  * @return {list of Disk} all disks
  */
-export func disks(c as Client) {
+export func disks(c as Client) as list of Disk {
     def out as list of Disk init [];
     def rows as list of map of string to string init optionalMenuRows($c, DISK_PATH);
     for (def row in $rows) {
@@ -76,7 +76,7 @@ export func disks(c as Client) {
  * @throws {Error} kind "routeros" on an empty name or when no disk has
  *                 that name
  */
-export func diskByName(c as Client, name as string) {
+export func diskByName(c as Client, name as string) as Disk {
     def row as map of string to string init diskRowByName($c, $name);
     if (len($row) == 0) {
         raiseError("the disk \"" + $name + "\" was not found on the router");
@@ -108,7 +108,7 @@ export func diskByName(c as Client, name as string) {
  * @example
  *   mt.formatDisk($c, "usb1", "ext4", "container-storage");
  */
-export func formatDisk(c as Client, name as string, filesystem as string, label as string) {
+export func formatDisk(c as Client, name as string, filesystem as string, label as string) as null {
     if (not lists.contains(DISK_FILESYSTEMS, $filesystem)) {
         raiseError("unknown filesystem \"" + $filesystem + "\" - use one of: " +
             strings.join(DISK_FILESYSTEMS, ", "));
@@ -157,7 +157,7 @@ export func formatDisk(c as Client, name as string, filesystem as string, label 
  * @throws {Error} kind "routeros" on an empty name or when no disk has
  *                 that name
  */
-export func ejectDisk(c as Client, name as string) {
+export func ejectDisk(c as Client, name as string) as null {
     apiRun($c, DISK_PATH + "/eject", {".id": requiredDiskId($c, $name)});
 }
 

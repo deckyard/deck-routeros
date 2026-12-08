@@ -39,7 +39,7 @@ export def struct Neighbor {
  * @param c {Client} an open client
  * @return {list of Neighbor} the discovered neighbors
  */
-export func neighbors(c as Client) {
+export func neighbors(c as Client) as list of Neighbor {
     def rows as list of map of string to string init getAll($c, NEIGHBOR_PATH);
     def out as list of Neighbor init [];
     for (def row in $rows) {
@@ -58,7 +58,7 @@ export func neighbors(c as Client) {
  * @param interfaceName {string} interface to filter on, exact name
  * @return {list of Neighbor} that interface's neighbors
  */
-export func neighborsOn(c as Client, interfaceName as string) {
+export func neighborsOn(c as Client, interfaceName as string) as list of Neighbor {
     def all as list of Neighbor init neighbors($c);
     def out as list of Neighbor init [];
     for (def n in $all) {

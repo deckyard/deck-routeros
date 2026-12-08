@@ -62,7 +62,7 @@ export def struct NatRule {
  * @param c {Client} an open client
  * @return {list of NatRule} all NAT rules
  */
-export func natRules(c as Client) {
+export func natRules(c as Client) as list of NatRule {
     def rows as list of map of string to string init getAll($c, NAT_PATH);
     def out as list of NatRule init [];
     for (def row in $rows) {
@@ -86,7 +86,7 @@ export func natRules(c as Client) {
  * @example
  *   mt.addMasquerade($c, "ether1", "lan to internet");
  */
-export func addMasquerade(c as Client, outInterface as string, comment as string) {
+export func addMasquerade(c as Client, outInterface as string, comment as string) as string {
     requiredId($c, INTERFACE_PATH, $outInterface, "interface");
     def rows as list of map of string to string init apiPrintWhere(
         $c,
@@ -143,7 +143,7 @@ export func forwardPort(
     publicPort as int,
     toAddress as string,
     toPort as int,
-    comment as string) {
+    comment as string) as string {
     return natForward($c, "", $protocol, $publicPort, $toAddress, $toPort, $comment);
 }
 
@@ -171,7 +171,7 @@ export func forwardPortOn(
     publicPort as int,
     toAddress as string,
     toPort as int,
-    comment as string) {
+    comment as string) as string {
     requiredId($c, INTERFACE_PATH, $inInterface, "interface");
     return natForward($c, $inInterface, $protocol, $publicPort, $toAddress, $toPort, $comment);
 }
@@ -183,7 +183,7 @@ export func forwardPortOn(
  * @param id {string} rule id
  * @throws {Error} kind "routeros" on an empty id
  */
-export func removeNatRule(c as Client, id as string) {
+export func removeNatRule(c as Client, id as string) as null {
     remove($c, NAT_PATH, $id);
 }
 
@@ -194,7 +194,7 @@ export func removeNatRule(c as Client, id as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no NAT rule carries that comment
  */
-export func removeNatRuleByComment(c as Client, comment as string) {
+export func removeNatRuleByComment(c as Client, comment as string) as null {
     remove($c, NAT_PATH, natIdByComment($c, $comment));
 }
 
@@ -205,7 +205,7 @@ export func removeNatRuleByComment(c as Client, comment as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no NAT rule carries that comment
  */
-export func enableNatRuleByComment(c as Client, comment as string) {
+export func enableNatRuleByComment(c as Client, comment as string) as null {
     enable($c, NAT_PATH, natIdByComment($c, $comment));
 }
 
@@ -217,7 +217,7 @@ export func enableNatRuleByComment(c as Client, comment as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no NAT rule carries that comment
  */
-export func disableNatRuleByComment(c as Client, comment as string) {
+export func disableNatRuleByComment(c as Client, comment as string) as null {
     disable($c, NAT_PATH, natIdByComment($c, $comment));
 }
 
@@ -232,7 +232,7 @@ export func disableNatRuleByComment(c as Client, comment as string) {
  * @param beforeId {string} rule to land above, "" for the bottom
  * @throws {Error} kind "routeros" on an empty id or a self-move
  */
-export func moveNatRule(c as Client, id as string, beforeId as string) {
+export func moveNatRule(c as Client, id as string, beforeId as string) as null {
     moveRule($c, NAT_PATH, $id, $beforeId);
 }
 
@@ -247,7 +247,7 @@ export func moveNatRule(c as Client, id as string, beforeId as string) {
  * @example
  *   mt.moveNatRuleByComment($c, "web server", "masquerade out");
  */
-export func moveNatRuleByComment(c as Client, comment as string, beforeComment as string) {
+export func moveNatRuleByComment(c as Client, comment as string, beforeComment as string) as null {
     def target as string init natIdByComment($c, $comment);
     def dest as string init "";
     if (strings.trim($beforeComment) != "") {

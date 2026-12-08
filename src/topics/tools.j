@@ -108,7 +108,7 @@ export def struct BandwidthResult {
  *   def p as mt.PingResult init mt.ping($c, "1.1.1.1");
  *   if (not $p.reachable) { io.printf("uplink down!\n"); }
  */
-export func ping(c as Client, host as string) {
+export func ping(c as Client, host as string) as PingResult {
     return pingWith($c, $host, 4);
 }
 
@@ -124,7 +124,7 @@ export func ping(c as Client, host as string) {
  * @return {PingResult} the summary
  * @throws {Error} kind "routeros" on an empty host or a count outside 1-100
  */
-export func pingWith(c as Client, host as string, count as int) {
+export func pingWith(c as Client, host as string, count as int) as PingResult {
     def target as string init strings.trim($host);
     ensureHost($target);
     if ($count < 1 or $count > 100) {
@@ -145,7 +145,7 @@ export func pingWith(c as Client, host as string, count as int) {
  * @return {bool} whether at least one of 4 ping probes came back
  * @throws {Error} kind "routeros" on an empty host
  */
-export func isReachable(c as Client, host as string) {
+export func isReachable(c as Client, host as string) as bool {
     def result as PingResult init ping($c, $host);
     return $result.reachable;
 }
@@ -168,7 +168,11 @@ export func isReachable(c as Client, host as string) {
  * @throws {Error} kind "routeros" on a bad host, duration or direction,
  *         kind "mikrotik" when the server is unreachable or refuses
  */
-export func bandwidthTest(c as Client, host as string, seconds as int, direction as string) {
+export func bandwidthTest(
+    c as Client,
+    host as string,
+    seconds as int,
+    direction as string) as BandwidthResult {
     return bandwidthRun($c, $host, $seconds, $direction, "", "");
 }
 
@@ -192,7 +196,7 @@ export func bandwidthTestWith(
     seconds as int,
     direction as string,
     user as string,
-    password as string) {
+    password as string) as BandwidthResult {
     return bandwidthRun($c, $host, $seconds, $direction, $user, $password);
 }
 
@@ -334,7 +338,7 @@ export def struct FetchResult {
  *   def hops as list of mt.TracerouteHop init mt.traceroute($c, "1.1.1.1");
  *   for (def h in $hops) { io.printf("%s %s (loss %s)\n", $h.address, $h.avgRtt, $h.loss); }
  */
-export func traceroute(c as Client, host as string) {
+export func traceroute(c as Client, host as string) as list of TracerouteHop {
     def target as string init strings.trim($host);
     ensureHost($target);
     def rows as list of map of string to string init apiTalk(
@@ -392,7 +396,7 @@ func tracerouteHops(rows as list of map of string to string) {
  *   def r as mt.FetchResult init mt.fetchUrl($c, "https://ifconfig.co/ip");
  *   if ($r.ok) { io.printf("public IP: %s\n", $r.data); }
  */
-export func fetchUrl(c as Client, url as string) {
+export func fetchUrl(c as Client, url as string) as FetchResult {
     def rows as list of map of string to string init apiTalk(
         $c,
         FETCH_COMMAND,
@@ -412,7 +416,7 @@ export func fetchUrl(c as Client, url as string) {
  * @throws {Error} kind "routeros" on a bad URL or file name, kind
  *         "mikrotik" when the download fails
  */
-export func downloadFile(c as Client, url as string, fileName as string) {
+export func downloadFile(c as Client, url as string, fileName as string) as FetchResult {
     def attrs as map of string to string init fetchAttrs($url, {});
     ensureName($fileName, "file");
     $attrs["dst-path"] = $fileName;
@@ -441,7 +445,7 @@ export func configureEmail(
     port as int,
     from as string,
     user as string,
-    password as string) {
+    password as string) as null {
     configureEmailWith($c, $server, $port, $from, $user, $password, "");
 }
 
@@ -480,7 +484,7 @@ export func configureEmailWith(
     from as string,
     user as string,
     password as string,
-    tls as string) {
+    tls as string) as null {
     def host as string init strings.trim($server);
     ensureHost($host);
     ensurePort($port);
@@ -513,7 +517,7 @@ export func configureEmailWith(
  *   def s as mt.EmailSettings init mt.emailSettings($c);
  *   if ($s.tls == mt.EMAIL_TLS_NONE) { io.printf("alerts go out in the clear\n"); }
  */
-export func emailSettings(c as Client) {
+export func emailSettings(c as Client) as EmailSettings {
     def row as map of string to string init singleRow($c, EMAIL_PATH);
     def server as string init rowValue($row, "server");
     if ($server == "") {
@@ -547,7 +551,7 @@ export func emailSettings(c as Client) {
  *   mt.configureEmail($c, "10.0.9.25", 587, "router@example.org", "router", "secret");
  *   mt.sendEmail($c, "noc@example.org", "router booted", "the office router just started");
  */
-export func sendEmail(c as Client, recipient as string, subject as string, body as string) {
+export func sendEmail(c as Client, recipient as string, subject as string, body as string) as null {
     def target as string init strings.trim($recipient);
     if ($target == "") {
         raiseError("the recipient must not be empty");

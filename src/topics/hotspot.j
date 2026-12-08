@@ -90,7 +90,7 @@ export def struct HotspotSession {
  * @param c {Client} an open client
  * @return {list of HotspotServer} all portals
  */
-export func hotspotServers(c as Client) {
+export func hotspotServers(c as Client) as list of HotspotServer {
     def rows as list of map of string to string init getAll($c, HOTSPOT_PATH);
     def out as list of HotspotServer init [];
     for (def row in $rows) {
@@ -140,7 +140,7 @@ export func setupHotspot(
     network as string,
     gateway as string,
     rangeFrom as string,
-    rangeTo as string) {
+    rangeTo as string) as string {
     ensureName($name, "hotspot");
     def gw as string init strings.trim($gateway);
     def existing as string init idByName($c, HOTSPOT_PATH, $name);
@@ -169,7 +169,7 @@ export func setupHotspot(
  * @throws {Error} kind "routeros" when nothing of the portal exists; a
  *                 router or transport error midway is rethrown as is
  */
-export func teardownHotspot(c as Client, name as string, network as string) {
+export func teardownHotspot(c as Client, name as string, network as string) as null {
     def found as int init 0;
     def serverId as string init idByName($c, HOTSPOT_PATH, $name);
     if ($serverId != "") {
@@ -193,7 +193,7 @@ export func teardownHotspot(c as Client, name as string, network as string) {
  * @param c {Client} an open client
  * @return {list of HotspotUser} all hotspot users
  */
-export func hotspotUsers(c as Client) {
+export func hotspotUsers(c as Client) as list of HotspotUser {
     def rows as list of map of string to string init getAll($c, HOTSPOT_USER_PATH);
     def out as list of HotspotUser init [];
     for (def row in $rows) {
@@ -213,7 +213,11 @@ export func hotspotUsers(c as Client) {
  * @throws {Error} kind "routeros" on an empty or spaced name, an empty
  *                 password, or a login that already exists
  */
-export func addHotspotUser(c as Client, name as string, password as string, comment as string) {
+export func addHotspotUser(
+    c as Client,
+    name as string,
+    password as string,
+    comment as string) as string {
     return hotspotUserAdd($c, $name, $password, "", $comment);
 }
 
@@ -238,7 +242,7 @@ export func addHotspotVoucher(
     name as string,
     password as string,
     uptimeLimit as string,
-    comment as string) {
+    comment as string) as string {
     def limit as string init strings.trim($uptimeLimit);
     ensureSchedulerInterval($limit);
     return hotspotUserAdd($c, $name, $password, $limit, $comment);
@@ -251,7 +255,7 @@ export func addHotspotVoucher(
  * @param name {string} login name
  * @throws {Error} kind "routeros" when no such login exists
  */
-export func removeHotspotUser(c as Client, name as string) {
+export func removeHotspotUser(c as Client, name as string) as null {
     remove($c, HOTSPOT_USER_PATH, requiredId($c, HOTSPOT_USER_PATH, $name, "hotspot user"));
 }
 
@@ -261,7 +265,7 @@ export func removeHotspotUser(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of HotspotSession} the active sessions
  */
-export func hotspotActive(c as Client) {
+export func hotspotActive(c as Client) as list of HotspotSession {
     def rows as list of map of string to string init getAll($c, HOTSPOT_ACTIVE_PATH);
     def out as list of HotspotSession init [];
     for (def row in $rows) {
@@ -277,7 +281,7 @@ export func hotspotActive(c as Client) {
  * @param user {string} login whose session to end
  * @throws {Error} kind "routeros" when that login has no active session
  */
-export func kickHotspotUser(c as Client, user as string) {
+export func kickHotspotUser(c as Client, user as string) as null {
     def rows as list of map of string to string init [];
     if ($user != "") {
         $rows = apiPrintWhere($c, HOTSPOT_ACTIVE_PATH, ["?user=" + $user]);
@@ -304,7 +308,7 @@ export func kickHotspotUser(c as Client, user as string) {
  * @throws {Error} kind "routeros" on a malformed MAC, or when the MAC has a
  *                 binding of another type
  */
-export func bypassHotspotMac(c as Client, mac as string, comment as string) {
+export func bypassHotspotMac(c as Client, mac as string, comment as string) as string {
     ensureMac($mac);
     def wanted as string init strings.upper($mac);
     def rows as list of map of string to string init apiPrintWhere(
@@ -342,7 +346,7 @@ export func bypassHotspotMac(c as Client, mac as string, comment as string) {
  * @throws {Error} kind "routeros" on a malformed MAC or when no bypass
  *                 exists for it
  */
-export func removeHotspotBypass(c as Client, mac as string) {
+export func removeHotspotBypass(c as Client, mac as string) as null {
     ensureMac($mac);
     def wanted as string init strings.upper($mac);
     def rows as list of map of string to string init apiPrintWhere(
@@ -369,7 +373,7 @@ export func removeHotspotBypass(c as Client, mac as string) {
  * @return {string} the RouterOS id of the entry
  * @throws {Error} kind "routeros" on an empty or spaced host
  */
-export func allowBeforeLogin(c as Client, dstHost as string, comment as string) {
+export func allowBeforeLogin(c as Client, dstHost as string, comment as string) as string {
     def host as string init strings.trim($dstHost);
     ensureHost($host);
     def rows as list of map of string to string init apiPrintWhere(
@@ -395,7 +399,7 @@ export func allowBeforeLogin(c as Client, dstHost as string, comment as string) 
  * @throws {Error} kind "routeros" on an empty or spaced host, or when no
  *                 such entry exists
  */
-export func removeWalledGardenEntry(c as Client, dstHost as string) {
+export func removeWalledGardenEntry(c as Client, dstHost as string) as null {
     def host as string init strings.trim($dstHost);
     ensureHost($host);
     def rows as list of map of string to string init apiPrintWhere(

@@ -39,7 +39,7 @@ export def struct GreTunnel {
  * @param c {Client} an open client
  * @return {list of GreTunnel} all GRE tunnels
  */
-export func greTunnels(c as Client) {
+export func greTunnels(c as Client) as list of GreTunnel {
     def rows as list of map of string to string init getAll($c, GRE_PATH);
     def out as list of GreTunnel init [];
     for (def row in $rows) {
@@ -56,7 +56,7 @@ export func greTunnels(c as Client) {
  * @return {GreTunnel} the tunnel
  * @throws {Error} kind "routeros" when no GRE tunnel has that name
  */
-export func greTunnelByName(c as Client, name as string) {
+export func greTunnelByName(c as Client, name as string) as GreTunnel {
     def row as map of string to string init findByName($c, GRE_PATH, $name);
     if (len($row) == 0) {
         raiseError("the GRE tunnel \"" + $name + "\" was not found on the router");
@@ -86,7 +86,7 @@ export func greTunnelByName(c as Client, name as string) {
  *   mt.addRoute($c, "192.168.20.0/24", "10.99.0.2", "branch LAN via GRE");
  *   # the far end mirrors it: remote = our address, 10.99.0.2/30, route back
  */
-export func addGreTunnel(c as Client, name as string, remoteAddress as string) {
+export func addGreTunnel(c as Client, name as string, remoteAddress as string) as string {
     return greAdd($c, $name, $remoteAddress, "");
 }
 
@@ -108,7 +108,7 @@ export func addSecureGreTunnel(
     c as Client,
     name as string,
     remoteAddress as string,
-    ipsecSecret as string) {
+    ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
         raiseError("the IPsec secret must not be empty - it is the only thing protecting the tunnel");
     }
@@ -125,7 +125,7 @@ export func addSecureGreTunnel(
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no GRE tunnel has that name
  */
-export func removeGreTunnel(c as Client, name as string) {
+export func removeGreTunnel(c as Client, name as string) as null {
     remove($c, GRE_PATH, requiredId($c, GRE_PATH, $name, "GRE tunnel"));
 }
 
@@ -136,7 +136,7 @@ export func removeGreTunnel(c as Client, name as string) {
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no GRE tunnel has that name
  */
-export func enableGreTunnel(c as Client, name as string) {
+export func enableGreTunnel(c as Client, name as string) as null {
     enable($c, GRE_PATH, requiredId($c, GRE_PATH, $name, "GRE tunnel"));
 }
 
@@ -147,7 +147,7 @@ export func enableGreTunnel(c as Client, name as string) {
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no GRE tunnel has that name
  */
-export func disableGreTunnel(c as Client, name as string) {
+export func disableGreTunnel(c as Client, name as string) as null {
     disable($c, GRE_PATH, requiredId($c, GRE_PATH, $name, "GRE tunnel"));
 }
 

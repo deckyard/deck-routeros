@@ -90,7 +90,7 @@ export def struct Ipv6Nd {
  *   def s as mt.Ipv6Settings init mt.ipv6Settings($c);
  *   if ($s.disabled) { io.printf("IPv6 is off on this router\n"); }
  */
-export func ipv6Settings(c as Client) {
+export func ipv6Settings(c as Client) as Ipv6Settings {
     return ipv6SettingsFromRow(singleRow($c, IPV6_SETTINGS_PATH));
 }
 
@@ -108,7 +108,7 @@ export func ipv6Settings(c as Client) {
  * @example
  *   mt.disableIpv6($c);
  */
-export func disableIpv6(c as Client) {
+export func disableIpv6(c as Client) as null {
     apiRun($c, IPV6_SETTINGS_PATH + "/set", {"disable-ipv6": "yes"});
 }
 
@@ -121,7 +121,7 @@ export func disableIpv6(c as Client) {
  *
  * @param c {Client} an open client
  */
-export func enableIpv6(c as Client) {
+export func enableIpv6(c as Client) as null {
     apiRun($c, IPV6_SETTINGS_PATH + "/set", {"disable-ipv6": "no"});
 }
 
@@ -131,7 +131,7 @@ export func enableIpv6(c as Client) {
  * @param c {Client}       an open client
  * @param enabled {bool}   true to route IPv6, false to keep it host-only
  */
-export func setIpv6Forwarding(c as Client, enabled as bool) {
+export func setIpv6Forwarding(c as Client, enabled as bool) as null {
     apiRun($c, IPV6_SETTINGS_PATH + "/set", {"forward": boolWord($enabled)});
 }
 
@@ -144,7 +144,7 @@ export func setIpv6Forwarding(c as Client, enabled as bool) {
  * @param c {Client}       an open client
  * @param enabled {bool}   true to accept RAs
  */
-export func setIpv6AcceptRouterAdvertisements(c as Client, enabled as bool) {
+export func setIpv6AcceptRouterAdvertisements(c as Client, enabled as bool) as null {
     apiRun($c, IPV6_SETTINGS_PATH + "/set", {"accept-router-advertisements": boolWord($enabled)});
 }
 
@@ -157,7 +157,7 @@ export func setIpv6AcceptRouterAdvertisements(c as Client, enabled as bool) {
  * @param c {Client} an open client
  * @return {list of Ipv6Address} every IPv6 address
  */
-export func ipv6Addresses(c as Client) {
+export func ipv6Addresses(c as Client) as list of Ipv6Address {
     def rows as list of map of string to string init getAll($c, IPV6_ADDRESS_PATH);
     def out as list of Ipv6Address init [];
     for (def row in $rows) {
@@ -174,7 +174,7 @@ export func ipv6Addresses(c as Client) {
  * @return {list of Ipv6Address} its addresses, empty when it has none
  * @throws {Error} kind "routeros" on an empty or spaced interface name
  */
-export func ipv6AddressesOn(c as Client, interfaceName as string) {
+export func ipv6AddressesOn(c as Client, interfaceName as string) as list of Ipv6Address {
     ensureName($interfaceName, "interface");
     def target as string init strings.trim($interfaceName);
     def out as list of Ipv6Address init [];
@@ -202,7 +202,7 @@ export func ipv6AddressesOn(c as Client, interfaceName as string) {
  * @example
  *   mt.addIpv6Address($c, "2001:db8:1::1/64", "brlan");
  */
-export func addIpv6Address(c as Client, cidr as string, interfaceName as string) {
+export func addIpv6Address(c as Client, cidr as string, interfaceName as string) as string {
     return addIpv6AddressWith($c, $cidr, $interfaceName, true, false);
 }
 
@@ -230,7 +230,7 @@ export func addIpv6AddressWith(
     cidr as string,
     interfaceName as string,
     advertise as bool,
-    eui64 as bool) {
+    eui64 as bool) as string {
     ensureIpv6Cidr($cidr);
     ensureName($interfaceName, "interface");
     return add(
@@ -260,7 +260,7 @@ export func addIpv6AddressWith(
  * @example
  *   mt.removeIpv6Address($c, "2001:db8:1::1/64");
  */
-export func removeIpv6Address(c as Client, cidr as string) {
+export func removeIpv6Address(c as Client, cidr as string) as null {
     ensureIpv6Cidr($cidr);
     def target as string init strings.trim($cidr);
     def rows as list of map of string to string init getAll($c, IPV6_ADDRESS_PATH);
@@ -281,7 +281,7 @@ export func removeIpv6Address(c as Client, cidr as string) {
  * @param c {Client} an open client
  * @return {list of Ipv6Nd} one entry per configured interface
  */
-export func ipv6Nd(c as Client) {
+export func ipv6Nd(c as Client) as list of Ipv6Nd {
     def rows as list of map of string to string init getAll($c, IPV6_ND_PATH);
     def out as list of Ipv6Nd init [];
     for (def row in $rows) {
@@ -303,7 +303,7 @@ export func ipv6Nd(c as Client) {
  * @example
  *   mt.advertiseIpv6On($c, "brlan");
  */
-export func advertiseIpv6On(c as Client, interfaceName as string) {
+export func advertiseIpv6On(c as Client, interfaceName as string) as string {
     return setIpv6NdEntry($c, $interfaceName, {"disabled": "no"});
 }
 
@@ -319,7 +319,7 @@ export func advertiseIpv6On(c as Client, interfaceName as string) {
  * @return {string} the RouterOS id of the entry
  * @throws {Error} kind "routeros" on an empty or spaced interface name
  */
-export func stopAdvertisingIpv6On(c as Client, interfaceName as string) {
+export func stopAdvertisingIpv6On(c as Client, interfaceName as string) as string {
     return setIpv6NdEntry($c, $interfaceName, {"disabled": "yes"});
 }
 
@@ -344,7 +344,7 @@ export func setIpv6NdFlags(
     c as Client,
     interfaceName as string,
     managed as bool,
-    otherConfig as bool) {
+    otherConfig as bool) as string {
     return setIpv6NdEntry(
         $c,
         $interfaceName,

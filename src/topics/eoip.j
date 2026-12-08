@@ -43,7 +43,7 @@ export def struct EoipTunnel {
  * @param c {Client} an open client
  * @return {list of EoipTunnel} all EoIP tunnels
  */
-export func eoipTunnels(c as Client) {
+export func eoipTunnels(c as Client) as list of EoipTunnel {
     def rows as list of map of string to string init getAll($c, EOIP_PATH);
     def out as list of EoipTunnel init [];
     for (def row in $rows) {
@@ -60,7 +60,7 @@ export func eoipTunnels(c as Client) {
  * @return {EoipTunnel} the tunnel
  * @throws {Error} kind "routeros" when no EoIP tunnel has that name
  */
-export func eoipTunnelByName(c as Client, name as string) {
+export func eoipTunnelByName(c as Client, name as string) as EoipTunnel {
     def row as map of string to string init findByName($c, EOIP_PATH, $name);
     if (len($row) == 0) {
         raiseError("the EoIP tunnel \"" + $name + "\" was not found on the router");
@@ -94,7 +94,11 @@ export func eoipTunnelByName(c as Client, name as string) {
  *   mt.addBridgePort($c, "brlan", "eoipbranch");
  *   # site B mirrors it with remote 10.100.0.1 and the same id 7
  */
-export func addEoipTunnel(c as Client, name as string, remoteAddress as string, tunnelId as int) {
+export func addEoipTunnel(
+    c as Client,
+    name as string,
+    remoteAddress as string,
+    tunnelId as int) as string {
     return eoipAdd($c, $name, $remoteAddress, $tunnelId, "");
 }
 
@@ -119,7 +123,7 @@ export func addSecureEoipTunnel(
     name as string,
     remoteAddress as string,
     tunnelId as int,
-    ipsecSecret as string) {
+    ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
         raiseError("the IPsec secret must not be empty - it is the only thing protecting the tunnel");
     }
@@ -136,7 +140,7 @@ export func addSecureEoipTunnel(
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no EoIP tunnel has that name
  */
-export func removeEoipTunnel(c as Client, name as string) {
+export func removeEoipTunnel(c as Client, name as string) as null {
     remove($c, EOIP_PATH, requiredId($c, EOIP_PATH, $name, "EoIP tunnel"));
 }
 
@@ -147,7 +151,7 @@ export func removeEoipTunnel(c as Client, name as string) {
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no EoIP tunnel has that name
  */
-export func enableEoipTunnel(c as Client, name as string) {
+export func enableEoipTunnel(c as Client, name as string) as null {
     enable($c, EOIP_PATH, requiredId($c, EOIP_PATH, $name, "EoIP tunnel"));
 }
 
@@ -158,7 +162,7 @@ export func enableEoipTunnel(c as Client, name as string) {
  * @param name {string} tunnel name
  * @throws {Error} kind "routeros" when no EoIP tunnel has that name
  */
-export func disableEoipTunnel(c as Client, name as string) {
+export func disableEoipTunnel(c as Client, name as string) as null {
     disable($c, EOIP_PATH, requiredId($c, EOIP_PATH, $name, "EoIP tunnel"));
 }
 

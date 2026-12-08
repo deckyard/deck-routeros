@@ -119,7 +119,7 @@ export def struct FirewallRule {
  *   $r = mt.withDstPort($r, "22,443");
  *   mt.addFirewallRule($c, $r);
  */
-export func firewallRule(chain as string, action as string) {
+export func firewallRule(chain as string, action as string) as FirewallRule {
     ensureName($chain, "chain");
     ensureAction($action);
     return FirewallRule{
@@ -153,7 +153,7 @@ export func firewallRule(chain as string, action as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty list name
  */
-export func withSrcAddressList(rule as FirewallRule, listName as string) {
+export func withSrcAddressList(rule as FirewallRule, listName as string) as FirewallRule {
     ensureName($listName, "address list");
     $rule.srcAddressList = $listName;
     return $rule;
@@ -167,7 +167,7 @@ export func withSrcAddressList(rule as FirewallRule, listName as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty list name
  */
-export func withDstAddressList(rule as FirewallRule, listName as string) {
+export func withDstAddressList(rule as FirewallRule, listName as string) as FirewallRule {
     ensureName($listName, "address list");
     $rule.dstAddressList = $listName;
     return $rule;
@@ -184,7 +184,7 @@ export func withDstAddressList(rule as FirewallRule, listName as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an unknown protocol
  */
-export func withProtocol(rule as FirewallRule, protocol as string) {
+export func withProtocol(rule as FirewallRule, protocol as string) as FirewallRule {
     ensureProtocol($protocol);
     $rule.protocol = $protocol;
     return $rule;
@@ -201,7 +201,7 @@ export func withProtocol(rule as FirewallRule, protocol as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty or spaced address
  */
-export func withSrcAddress(rule as FirewallRule, address as string) {
+export func withSrcAddress(rule as FirewallRule, address as string) as FirewallRule {
     ensureName($address, "address");
     $rule.srcAddress = $address;
     return $rule;
@@ -215,7 +215,7 @@ export func withSrcAddress(rule as FirewallRule, address as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty or spaced address
  */
-export func withDstAddress(rule as FirewallRule, address as string) {
+export func withDstAddress(rule as FirewallRule, address as string) as FirewallRule {
     ensureName($address, "address");
     $rule.dstAddress = $address;
     return $rule;
@@ -231,7 +231,7 @@ export func withDstAddress(rule as FirewallRule, address as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on characters outside digits, comma, dash
  */
-export func withSrcPort(rule as FirewallRule, spec as string) {
+export func withSrcPort(rule as FirewallRule, spec as string) as FirewallRule {
     ensurePortSpec($spec);
     $rule.srcPort = $spec;
     return $rule;
@@ -247,7 +247,7 @@ export func withSrcPort(rule as FirewallRule, spec as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on characters outside digits, comma, dash
  */
-export func withDstPort(rule as FirewallRule, spec as string) {
+export func withDstPort(rule as FirewallRule, spec as string) as FirewallRule {
     ensurePortSpec($spec);
     $rule.dstPort = $spec;
     return $rule;
@@ -261,7 +261,7 @@ export func withDstPort(rule as FirewallRule, spec as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty or spaced name
  */
-export func withInInterface(rule as FirewallRule, name as string) {
+export func withInInterface(rule as FirewallRule, name as string) as FirewallRule {
     ensureName($name, "interface");
     $rule.inInterface = $name;
     return $rule;
@@ -275,7 +275,7 @@ export func withInInterface(rule as FirewallRule, name as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty or spaced name
  */
-export func withOutInterface(rule as FirewallRule, name as string) {
+export func withOutInterface(rule as FirewallRule, name as string) as FirewallRule {
     ensureName($name, "interface");
     $rule.outInterface = $name;
     return $rule;
@@ -290,7 +290,7 @@ export func withOutInterface(rule as FirewallRule, name as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty list name
  */
-export func withInInterfaceList(rule as FirewallRule, listName as string) {
+export func withInInterfaceList(rule as FirewallRule, listName as string) as FirewallRule {
     ensureName($listName, "interface list");
     $rule.inInterfaceList = $listName;
     return $rule;
@@ -305,7 +305,7 @@ export func withInInterfaceList(rule as FirewallRule, listName as string) {
  * @return {FirewallRule} the refined copy
  * @throws {Error} kind "routeros" on an empty list name
  */
-export func withOutInterfaceList(rule as FirewallRule, listName as string) {
+export func withOutInterfaceList(rule as FirewallRule, listName as string) as FirewallRule {
     ensureName($listName, "interface list");
     $rule.outInterfaceList = $listName;
     return $rule;
@@ -321,7 +321,7 @@ export func withOutInterfaceList(rule as FirewallRule, listName as string) {
  * @param comment {string} free text describing the rule
  * @return {FirewallRule} the refined copy
  */
-export func withComment(rule as FirewallRule, comment as string) {
+export func withComment(rule as FirewallRule, comment as string) as FirewallRule {
     $rule.comment = $comment;
     return $rule;
 }
@@ -333,7 +333,7 @@ export func withComment(rule as FirewallRule, comment as string) {
  * @param disabled {bool} true to create the rule switched off
  * @return {FirewallRule} the refined copy
  */
-export func withDisabled(rule as FirewallRule, disabled as bool) {
+export func withDisabled(rule as FirewallRule, disabled as bool) as FirewallRule {
     $rule.disabled = $disabled;
     return $rule;
 }
@@ -344,7 +344,7 @@ export func withDisabled(rule as FirewallRule, disabled as bool) {
  * @param c {Client} an open client
  * @return {list of FirewallRule} all filter rules, ids populated
  */
-export func firewallRules(c as Client) {
+export func firewallRules(c as Client) as list of FirewallRule {
     def rows as list of map of string to string init getAll($c, FIREWALL_PATH);
     def out as list of FirewallRule init [];
     for (def row in $rows) {
@@ -365,7 +365,7 @@ export func firewallRules(c as Client) {
  *                 without a protocol, an empty chain, an unknown action),
  *                 kind "mikrotik" when the router refuses
  */
-export func addFirewallRule(c as Client, rule as FirewallRule) {
+export func addFirewallRule(c as Client, rule as FirewallRule) as string {
     return add($c, FIREWALL_PATH, ruleAttrs($rule));
 }
 
@@ -376,7 +376,7 @@ export func addFirewallRule(c as Client, rule as FirewallRule) {
  * @param id {string} rule id, from `addFirewallRule` or `firewallRules`
  * @throws {Error} kind "routeros" on an empty id
  */
-export func removeFirewallRule(c as Client, id as string) {
+export func removeFirewallRule(c as Client, id as string) as null {
     remove($c, FIREWALL_PATH, $id);
 }
 
@@ -387,7 +387,7 @@ export func removeFirewallRule(c as Client, id as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no rule carries that comment
  */
-export func removeFirewallRuleByComment(c as Client, comment as string) {
+export func removeFirewallRuleByComment(c as Client, comment as string) as null {
     remove($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
 }
 
@@ -398,7 +398,7 @@ export func removeFirewallRuleByComment(c as Client, comment as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no rule carries that comment
  */
-export func enableFirewallRuleByComment(c as Client, comment as string) {
+export func enableFirewallRuleByComment(c as Client, comment as string) as null {
     enable($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
 }
 
@@ -411,7 +411,7 @@ export func enableFirewallRuleByComment(c as Client, comment as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no rule carries that comment
  */
-export func disableFirewallRuleByComment(c as Client, comment as string) {
+export func disableFirewallRuleByComment(c as Client, comment as string) as null {
     disable($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
 }
 
@@ -429,7 +429,7 @@ export func disableFirewallRuleByComment(c as Client, comment as string) {
  *   def wg as string init mt.allowService($c, "udp", 13231, "wireguard in");
  *   mt.moveFirewallRule($c, $wg, $dropEverythingElseId);
  */
-export func moveFirewallRule(c as Client, id as string, beforeId as string) {
+export func moveFirewallRule(c as Client, id as string, beforeId as string) as null {
     moveRule($c, FIREWALL_PATH, $id, $beforeId);
 }
 
@@ -444,7 +444,10 @@ export func moveFirewallRule(c as Client, id as string, beforeId as string) {
  * @example
  *   mt.moveFirewallRuleByComment($c, "wireguard in", "drop everything else");
  */
-export func moveFirewallRuleByComment(c as Client, comment as string, beforeComment as string) {
+export func moveFirewallRuleByComment(
+    c as Client,
+    comment as string,
+    beforeComment as string) as null {
     def target as string init firewallIdByComment($c, $comment);
     def dest as string init "";
     if (strings.trim($beforeComment) != "") {
@@ -464,7 +467,11 @@ export func moveFirewallRuleByComment(c as Client, comment as string, beforeComm
  * @return {string} the RouterOS id of the new rule
  * @throws {Error} kind "routeros" on a bad protocol or port
  */
-export func allowService(c as Client, protocol as string, port as int, comment as string) {
+export func allowService(
+    c as Client,
+    protocol as string,
+    port as int,
+    comment as string) as string {
     ensurePort($port);
     def r as FirewallRule init firewallRule(CHAIN_INPUT, ACTION_ACCEPT);
     $r = withProtocol($r, $protocol);
@@ -484,7 +491,7 @@ export func allowService(c as Client, protocol as string, port as int, comment a
  * @return {string} the RouterOS id of the new rule
  * @throws {Error} kind "routeros" on an empty or spaced address
  */
-export func blockAddress(c as Client, address as string, comment as string) {
+export func blockAddress(c as Client, address as string, comment as string) as string {
     def r as FirewallRule init firewallRule(CHAIN_INPUT, ACTION_DROP);
     $r = withSrcAddress($r, $address);
     $r = withComment($r, $comment);

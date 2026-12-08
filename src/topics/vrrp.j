@@ -51,7 +51,7 @@ export def struct VrrpInterface {
  * @param c {Client} an open client
  * @return {list of VrrpInterface} all instances, with master/backup state
  */
-export func vrrpInterfaces(c as Client) {
+export func vrrpInterfaces(c as Client) as list of VrrpInterface {
     def rows as list of map of string to string init getAll($c, VRRP_PATH);
     def out as list of VrrpInterface init [];
     for (def row in $rows) {
@@ -70,7 +70,7 @@ export func vrrpInterfaces(c as Client) {
  * @return {VrrpInterface} the instance
  * @throws {Error} kind "routeros" when no VRRP interface has that name
  */
-export func vrrpByName(c as Client, name as string) {
+export func vrrpByName(c as Client, name as string) as VrrpInterface {
     def row as map of string to string init findByName($c, VRRP_PATH, $name);
     if (len($row) == 0) {
         raiseError("the VRRP interface \"" + $name + "\" was not found on the router");
@@ -110,7 +110,7 @@ export func setupVrrp(
     interfaceName as string,
     vrid as int,
     priority as int,
-    virtualAddress as string) {
+    virtualAddress as string) as string {
     ensureIpv4Cidr($virtualAddress, "virtual address");
     def id as string init addVrrp($c, $name, $interfaceName, $vrid, $priority);
     try {
@@ -145,7 +145,7 @@ export func addVrrp(
     name as string,
     interfaceName as string,
     vrid as int,
-    priority as int) {
+    priority as int) as string {
     ensureName($name, "VRRP interface");
     ensureVrid($vrid);
     ensureVrrpPriority($priority);
@@ -182,7 +182,7 @@ export func addVrrp(
  * @throws {Error} kind "routeros" on an unknown instance or a priority
  *                 outside 1-254
  */
-export func setVrrpPriority(c as Client, name as string, priority as int) {
+export func setVrrpPriority(c as Client, name as string, priority as int) as null {
     ensureVrrpPriority($priority);
     set(
         $c,
@@ -200,7 +200,7 @@ export func setVrrpPriority(c as Client, name as string, priority as int) {
  * @param name {string} VRRP interface name
  * @throws {Error} kind "routeros" when no VRRP interface has that name
  */
-export func removeVrrp(c as Client, name as string) {
+export func removeVrrp(c as Client, name as string) as null {
     def id as string init requiredId($c, VRRP_PATH, $name, "VRRP interface");
     def addrIds as list of string init [];
     for (def row in apiPrintSelect(
@@ -223,7 +223,7 @@ export func removeVrrp(c as Client, name as string) {
  * @param name {string} VRRP interface name
  * @throws {Error} kind "routeros" when no VRRP interface has that name
  */
-export func enableVrrp(c as Client, name as string) {
+export func enableVrrp(c as Client, name as string) as null {
     enable($c, VRRP_PATH, requiredId($c, VRRP_PATH, $name, "VRRP interface"));
 }
 
@@ -234,7 +234,7 @@ export func enableVrrp(c as Client, name as string) {
  * @param name {string} VRRP interface name
  * @throws {Error} kind "routeros" when no VRRP interface has that name
  */
-export func disableVrrp(c as Client, name as string) {
+export func disableVrrp(c as Client, name as string) as null {
     disable($c, VRRP_PATH, requiredId($c, VRRP_PATH, $name, "VRRP interface"));
 }
 

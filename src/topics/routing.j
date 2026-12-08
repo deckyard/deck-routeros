@@ -90,7 +90,7 @@ export def struct Route {
  * @return {list of Route} all routes
  * @throws {Error} kind "limit" when the table exceeds the reply cap
  */
-export func routes(c as Client) {
+export func routes(c as Client) as list of Route {
     def rows as list of map of string to string init getAll($c, ROUTE_PATH);
     def out as list of Route init [];
     for (def row in $rows) {
@@ -114,7 +114,11 @@ export func routes(c as Client) {
  * @example
  *   mt.addRoute($c, "10.20.0.0/16", "192.168.88.254", "to branch office");
  */
-export func addRoute(c as Client, dstAddress as string, gateway as string, comment as string) {
+export func addRoute(
+    c as Client,
+    dstAddress as string,
+    gateway as string,
+    comment as string) as string {
     return routeAdd($c, $dstAddress, $gateway, 0, $comment);
 }
 
@@ -139,7 +143,7 @@ export func addRouteWithDistance(
     dstAddress as string,
     gateway as string,
     distance as int,
-    comment as string) {
+    comment as string) as string {
     ensureDistance($distance);
     return routeAdd($c, $dstAddress, $gateway, $distance, $comment);
 }
@@ -156,7 +160,7 @@ export func addRouteWithDistance(
  * @throws {Error} kind "routeros" on an empty gateway, or one that is
  *                 neither an IP address nor an interface on the router
  */
-export func addDefaultRoute(c as Client, gateway as string, comment as string) {
+export func addDefaultRoute(c as Client, gateway as string, comment as string) as string {
     return routeAdd($c, DEFAULT_ROUTE, $gateway, 0, $comment);
 }
 
@@ -175,7 +179,7 @@ export func addDefaultRoute(c as Client, gateway as string, comment as string) {
  * @throws {Error} kind "routeros" on a destination that is not CIDR, or
  *         when no static route to it exists
  */
-export func removeRoute(c as Client, dstAddress as string) {
+export func removeRoute(c as Client, dstAddress as string) as null {
     remove($c, ROUTE_PATH, requiredStaticRouteId($c, $dstAddress));
 }
 
@@ -187,7 +191,7 @@ export func removeRoute(c as Client, dstAddress as string) {
  * @throws {Error} kind "routeros" on a destination that is not CIDR, or
  *         when no static route to it exists
  */
-export func enableRoute(c as Client, dstAddress as string) {
+export func enableRoute(c as Client, dstAddress as string) as null {
     enable($c, ROUTE_PATH, requiredStaticRouteId($c, $dstAddress));
 }
 
@@ -200,7 +204,7 @@ export func enableRoute(c as Client, dstAddress as string) {
  * @throws {Error} kind "routeros" on a destination that is not CIDR, or
  *         when no static route to it exists
  */
-export func disableRoute(c as Client, dstAddress as string) {
+export func disableRoute(c as Client, dstAddress as string) as null {
     disable($c, ROUTE_PATH, requiredStaticRouteId($c, $dstAddress));
 }
 
@@ -401,7 +405,7 @@ func routeFromRow(row as map of string to string) {
  * @param c {Client} an open client
  * @return {list of RoutingRule} all rules, in evaluation order
  */
-export func routingRules(c as Client) {
+export func routingRules(c as Client) as list of RoutingRule {
     def rows as list of map of string to string init getAll($c, ROUTING_RULE_PATH);
     def out as list of RoutingRule init [];
     for (def row in $rows) {
@@ -435,7 +439,11 @@ export func routingRules(c as Client) {
  *   mt.add($c, mt.ROUTE_PATH, {"dst-address": "0.0.0.0/0",
  *       "gateway": "198.51.100.1", "routing-table": "backupisp"});
  */
-export func useRoutingTable(c as Client, srcAddress as string, table as string, comment as string) {
+export func useRoutingTable(
+    c as Client,
+    srcAddress as string,
+    table as string,
+    comment as string) as string {
     return routingRuleAdd($c, $srcAddress, $table, "lookup", $comment);
 }
 
@@ -458,7 +466,7 @@ export func useRoutingTableOnly(
     c as Client,
     srcAddress as string,
     table as string,
-    comment as string) {
+    comment as string) as string {
     return routingRuleAdd($c, $srcAddress, $table, "lookup-only-in-table", $comment);
 }
 
@@ -470,7 +478,7 @@ export func useRoutingTableOnly(
  * @param table {string}      rule table
  * @throws {Error} kind "routeros" when no such rule exists
  */
-export func removeRoutingRule(c as Client, srcAddress as string, table as string) {
+export func removeRoutingRule(c as Client, srcAddress as string, table as string) as null {
     def rows as list of map of string to string init getAll($c, ROUTING_RULE_PATH);
     def row as map of string to string init findRoutingRuleRow(
         $rows,

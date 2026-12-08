@@ -52,7 +52,7 @@ export def struct SwitchHost {
  * @param c {Client} an open client
  * @return {list of SwitchChip} the switch chips
  */
-export func switchChips(c as Client) {
+export func switchChips(c as Client) as list of SwitchChip {
     def out as list of SwitchChip init [];
     def rows as list of map of string to string init optionalMenuRows($c, ETHERNET_SWITCH_PATH);
     for (def row in $rows) {
@@ -73,7 +73,7 @@ export func switchChips(c as Client) {
  * @param c {Client} an open client
  * @return {list of SwitchHost} the hardware MAC entries
  */
-export func switchHosts(c as Client) {
+export func switchHosts(c as Client) as list of SwitchHost {
     def out as list of SwitchHost init [];
     def rows as list of map of string to string init optionalMenuRows(
         $c,

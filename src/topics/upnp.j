@@ -43,7 +43,7 @@ export def struct UpnpInterface {
  * @param c {Client} an open client
  * @return {UpnpSettings} the service state
  */
-export func upnpStatus(c as Client) {
+export func upnpStatus(c as Client) as UpnpSettings {
     return upnpFromRow(singleRow($c, UPNP_PATH));
 }
 
@@ -53,7 +53,7 @@ export func upnpStatus(c as Client) {
  * @param c {Client} an open client
  * @return {list of UpnpInterface} the interfaces that have a role
  */
-export func upnpInterfaces(c as Client) {
+export func upnpInterfaces(c as Client) as list of UpnpInterface {
     def rows as list of map of string to string init getAll($c, UPNP_INTERFACES_PATH);
     def out as list of UpnpInterface init [];
     for (def row in $rows) {
@@ -77,7 +77,7 @@ export func upnpInterfaces(c as Client) {
  *   mt.setUpnpInterface($c, "ether1", "external");
  *   mt.setUpnpInterface($c, "brlan", "internal");
  */
-export func enableUpnp(c as Client) {
+export func enableUpnp(c as Client) as null {
     apiRun($c, UPNP_PATH + "/set", {"enabled": "yes"});
 }
 
@@ -86,7 +86,7 @@ export func enableUpnp(c as Client) {
  *
  * @param c {Client} an open client
  */
-export func disableUpnp(c as Client) {
+export func disableUpnp(c as Client) as null {
     apiRun($c, UPNP_PATH + "/set", {"enabled": "no"});
 }
 
@@ -104,7 +104,7 @@ export func disableUpnp(c as Client) {
  * @throws {Error} kind "routeros" on a role other than "internal" or "external",
  *                 or an interface the router does not have
  */
-export func setUpnpInterface(c as Client, interfaceName as string, role as string) {
+export func setUpnpInterface(c as Client, interfaceName as string, role as string) as string {
     if (not lists.contains(UPNP_ROLES, $role)) {
         raiseError("unknown UPnP role \"" + $role + "\" - use \"internal\" or \"external\"");
     }
@@ -125,7 +125,7 @@ export func setUpnpInterface(c as Client, interfaceName as string, role as strin
  * @param interfaceName {string} the interface
  * @throws {Error} kind "routeros" when the interface has no UPnP role
  */
-export func removeUpnpInterface(c as Client, interfaceName as string) {
+export func removeUpnpInterface(c as Client, interfaceName as string) as null {
     def rows as list of map of string to string init getAll($c, UPNP_INTERFACES_PATH);
     def row as map of string to string init findRowByField($rows, "interface", $interfaceName);
     if (len($row) == 0) {

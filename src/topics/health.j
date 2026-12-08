@@ -34,7 +34,7 @@ export def struct HealthSensor {
  * @param c {Client} an open client
  * @return {list of HealthSensor} the available sensors
  */
-export func healthSensors(c as Client) {
+export func healthSensors(c as Client) as list of HealthSensor {
     def rows as list of map of string to string init getAll($c, SYSTEM_HEALTH_PATH);
     def out as list of HealthSensor init [];
     for (def row in $rows) {
@@ -61,7 +61,7 @@ export func healthSensors(c as Client) {
  * @param name {string} the sensor name (e.g. "cpu-temperature")
  * @return {string} the reading, or "" when absent
  */
-export func healthValue(c as Client, name as string) {
+export func healthValue(c as Client, name as string) as string {
     def sensors as list of HealthSensor init healthSensors($c);
     for (def s in $sensors) {
         if ($s.name == $name) {

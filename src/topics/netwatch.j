@@ -43,7 +43,7 @@ export def struct NetwatchHost {
  * @param c {Client} an open client
  * @return {list of NetwatchHost} every netwatch entry
  */
-export func netwatchHosts(c as Client) {
+export func netwatchHosts(c as Client) as list of NetwatchHost {
     def rows as list of map of string to string init getAll($c, NETWATCH_PATH);
     def out as list of NetwatchHost init [];
     for (def row in $rows) {
@@ -66,7 +66,7 @@ export func netwatchHosts(c as Client) {
  * @example
  *   mt.watchHost($c, "192.168.88.50", "printer");
  */
-export func watchHost(c as Client, host as string, comment as string) {
+export func watchHost(c as Client, host as string, comment as string) as string {
     return netwatchAdd($c, $host, "", "", "", $comment);
 }
 
@@ -82,7 +82,11 @@ export func watchHost(c as Client, host as string, comment as string) {
  * @return {string} the RouterOS id of the new or existing entry
  * @throws {Error} kind "routeros" on a bad host or interval
  */
-export func watchHostWith(c as Client, host as string, interval as string, comment as string) {
+export func watchHostWith(
+    c as Client,
+    host as string,
+    interval as string,
+    comment as string) as string {
     def every as string init strings.trim($interval);
     ensureSchedulerInterval($every);
     return netwatchAdd($c, $host, $every, "", "", $comment);
@@ -114,7 +118,7 @@ export func watchHostScripted(
     host as string,
     downScript as string,
     upScript as string,
-    comment as string) {
+    comment as string) as string {
     if (strings.trim($downScript) == "" and strings.trim($upScript) == "") {
         raiseError("give at least one of downScript / upScript - otherwise use watchHost");
     }
@@ -129,7 +133,7 @@ export func watchHostScripted(
  * @return {NetwatchHost} the entry; check `up` and `since`
  * @throws {Error} kind "routeros" when the host is not being watched
  */
-export func hostStatus(c as Client, host as string) {
+export func hostStatus(c as Client, host as string) as NetwatchHost {
     def rows as list of map of string to string init getAll($c, NETWATCH_PATH);
     def row as map of string to string init findRowByField($rows, "host", strings.trim($host));
     if (len($row) == 0) {
@@ -146,7 +150,7 @@ export func hostStatus(c as Client, host as string) {
  * @param c {Client} an open client
  * @return {list of NetwatchHost} the down hosts, with their `since`
  */
-export func downHosts(c as Client) {
+export func downHosts(c as Client) as list of NetwatchHost {
     def all as list of NetwatchHost init netwatchHosts($c);
     def out as list of NetwatchHost init [];
     for (def entry in $all) {
@@ -164,7 +168,7 @@ export func downHosts(c as Client) {
  * @param host {string} watched address
  * @throws {Error} kind "routeros" when the host is not being watched
  */
-export func unwatchHost(c as Client, host as string) {
+export func unwatchHost(c as Client, host as string) as null {
     remove($c, NETWATCH_PATH, requiredNetwatchId($c, $host));
 }
 
@@ -175,7 +179,7 @@ export func unwatchHost(c as Client, host as string) {
  * @param host {string} watched address
  * @throws {Error} kind "routeros" when the host is not being watched
  */
-export func disableWatch(c as Client, host as string) {
+export func disableWatch(c as Client, host as string) as null {
     disable($c, NETWATCH_PATH, requiredNetwatchId($c, $host));
 }
 
@@ -186,7 +190,7 @@ export func disableWatch(c as Client, host as string) {
  * @param host {string} watched address
  * @throws {Error} kind "routeros" when the host is not being watched
  */
-export func enableWatch(c as Client, host as string) {
+export func enableWatch(c as Client, host as string) as null {
     enable($c, NETWATCH_PATH, requiredNetwatchId($c, $host));
 }
 

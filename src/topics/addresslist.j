@@ -40,7 +40,7 @@ export def struct AddressListEntry {
  * @param c {Client} an open client
  * @return {list of string} distinct list names in first-seen order
  */
-export func addressLists(c as Client) {
+export func addressLists(c as Client) as list of string {
     def rows as list of map of string to string init apiPrintSelect(
         $c,
         ADDRESS_LIST_PATH,
@@ -56,7 +56,7 @@ export func addressLists(c as Client) {
  * @param listName {string} list to read, e.g. "blocklist"
  * @return {list of AddressListEntry} its entries, empty for an unknown list
  */
-export func addressListEntries(c as Client, listName as string) {
+export func addressListEntries(c as Client, listName as string) as list of AddressListEntry {
     def rows as list of map of string to string init [];
     if ($listName != "") {
         $rows = apiPrintWhere($c, ADDRESS_LIST_PATH, ["?list=" + $listName]);
@@ -97,7 +97,7 @@ export func addToAddressList(
     c as Client,
     listName as string,
     address as string,
-    comment as string) {
+    comment as string) as string {
     ensureName($listName, "address list");
     def entry as string init normalizedListAddress($address);
     def existing as map of string to string init permanentListRow($c, $listName, $entry);
@@ -134,7 +134,7 @@ export func addToAddressListTimed(
     listName as string,
     address as string,
     timeout as string,
-    comment as string) {
+    comment as string) as string {
     ensureName($listName, "address list");
     def entry as string init normalizedListAddress($address);
     def ttl as string init strings.trim($timeout);
@@ -160,7 +160,7 @@ export func addToAddressListTimed(
  * @throws {Error} kind "routeros" on a bad list name or address, or when
  *                 the list has no such entry
  */
-export func removeFromAddressList(c as Client, listName as string, address as string) {
+export func removeFromAddressList(c as Client, listName as string, address as string) as null {
     ensureName($listName, "address list");
     def row as map of string to string init addressListRow(
         $c,
@@ -184,7 +184,7 @@ export func removeFromAddressList(c as Client, listName as string, address as st
  * @throws {Error} kind "routeros" on a bad list name or when the list has
  *                 no static entries
  */
-export func clearAddressList(c as Client, listName as string) {
+export func clearAddressList(c as Client, listName as string) as null {
     ensureName($listName, "address list");
     def rows as list of map of string to string init apiPrintSelect(
         $c,
@@ -220,7 +220,11 @@ export func clearAddressList(c as Client, listName as string) {
  * @return {string} id of the new rule
  * @throws {Error} kind "routeros" on a bad list name or chain
  */
-export func dropAddressList(c as Client, listName as string, chain as string, comment as string) {
+export func dropAddressList(
+    c as Client,
+    listName as string,
+    chain as string,
+    comment as string) as string {
     ensureName($listName, "address list");
     def r as FirewallRule init firewallRule($chain, ACTION_DROP);
     $r = withSrcAddressList($r, $listName);

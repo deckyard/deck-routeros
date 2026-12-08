@@ -51,7 +51,7 @@ export def struct L2tpClient {
  * @param c {Client} an open client
  * @return {L2tpServer} the server state
  */
-export func l2tpServerStatus(c as Client) {
+export func l2tpServerStatus(c as Client) as L2tpServer {
     return l2tpServerFromRow(singleRow($c, L2TP_SERVER_PATH));
 }
 
@@ -73,7 +73,7 @@ export func l2tpServerStatus(c as Client) {
  *   # clients set: server = the router's public address/name, PSK = the
  *   # secret, username/password = the login
  */
-export func enableL2tpServer(c as Client, ipsecSecret as string) {
+export func enableL2tpServer(c as Client, ipsecSecret as string) as null {
     if (strings.trim($ipsecSecret) == "") {
         raiseError("the IPsec secret must not be empty - L2TP without it is cleartext");
     }
@@ -92,7 +92,7 @@ export func enableL2tpServer(c as Client, ipsecSecret as string) {
  *
  * @param c {Client} an open client
  */
-export func disableL2tpServer(c as Client) {
+export func disableL2tpServer(c as Client) as null {
     apiRun($c, L2TP_SERVER_PATH + "/set", {"enabled": "no"});
     removeInputAcceptsByPrefix($c, "l2tp: server (");
 }
@@ -103,7 +103,7 @@ export func disableL2tpServer(c as Client) {
  * @param c {Client} an open client
  * @return {list of L2tpClient} all L2TP clients
  */
-export func l2tpClients(c as Client) {
+export func l2tpClients(c as Client) as list of L2tpClient {
     def rows as list of map of string to string init getAll($c, L2TP_CLIENT_PATH);
     def out as list of L2tpClient init [];
     for (def row in $rows) {
@@ -137,7 +137,7 @@ export func addL2tpClient(
     serverAddress as string,
     user as string,
     password as string,
-    ipsecSecret as string) {
+    ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
         raiseError("the L2TP IPsec secret must not be empty; addL2tpClientPlain dials without IPsec");
     }
@@ -172,7 +172,7 @@ export func addL2tpClientPlain(
     name as string,
     serverAddress as string,
     user as string,
-    password as string) {
+    password as string) as string {
     return vpnClientAdd(
         $c,
         L2TP_CLIENT_PATH,
@@ -191,7 +191,7 @@ export func addL2tpClientPlain(
  * @param name {string} client interface name
  * @throws {Error} kind "routeros" when no such client exists
  */
-export func removeL2tpClient(c as Client, name as string) {
+export func removeL2tpClient(c as Client, name as string) as null {
     remove($c, L2TP_CLIENT_PATH, requiredId($c, L2TP_CLIENT_PATH, $name, "L2TP client"));
 }
 

@@ -83,7 +83,7 @@ export def struct ContainerMount {
  * @param c {Client} an open client
  * @return {list of Container} every container
  */
-export func containers(c as Client) {
+export func containers(c as Client) as list of Container {
     def rows as list of map of string to string init getAll($c, CONTAINER_PATH);
     def out as list of Container init [];
     for (def row in $rows) {
@@ -130,7 +130,7 @@ export func addContainer(
     name as string,
     remoteImage as string,
     interfaceName as string,
-    rootDir as string) {
+    rootDir as string) as string {
     ensureName($name, "container");
     if (strings.trim($remoteImage) == "") {
         raiseError("the remote image must not be empty (e.g. \"pihole/pihole:latest\")");
@@ -163,7 +163,7 @@ export func addContainer(
  * @param name {string} container comment or image tag
  * @throws {Error} kind "routeros" on an empty name or when no such container exists
  */
-export func startContainer(c as Client, name as string) {
+export func startContainer(c as Client, name as string) as null {
     apiRun($c, CONTAINER_PATH + "/start", {".id": requiredContainerId($c, $name)});
 }
 
@@ -174,7 +174,7 @@ export func startContainer(c as Client, name as string) {
  * @param name {string} container comment or image tag
  * @throws {Error} kind "routeros" on an empty name or when no such container exists
  */
-export func stopContainer(c as Client, name as string) {
+export func stopContainer(c as Client, name as string) as null {
     apiRun($c, CONTAINER_PATH + "/stop", {".id": requiredContainerId($c, $name)});
 }
 
@@ -185,7 +185,7 @@ export func stopContainer(c as Client, name as string) {
  * @param name {string} container comment or image tag
  * @throws {Error} kind "routeros" on an empty name or when no such container exists
  */
-export func removeContainer(c as Client, name as string) {
+export func removeContainer(c as Client, name as string) as null {
     remove($c, CONTAINER_PATH, requiredContainerId($c, $name));
 }
 
@@ -195,7 +195,7 @@ export func removeContainer(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of ContainerEnv} every variable, across all lists
  */
-export func containerEnvs(c as Client) {
+export func containerEnvs(c as Client) as list of ContainerEnv {
     def rows as list of map of string to string init getAll($c, CONTAINER_ENVS_PATH);
     def out as list of ContainerEnv init [];
     for (def row in $rows) {
@@ -220,7 +220,11 @@ export func containerEnvs(c as Client) {
  * @example
  *   mt.addContainerEnv($c, "pihole-env", "TZ", "Europe/Vienna");
  */
-export func addContainerEnv(c as Client, listName as string, key as string, value as string) {
+export func addContainerEnv(
+    c as Client,
+    listName as string,
+    key as string,
+    value as string) as string {
     ensureName($listName, "env list");
     if (strings.trim($key) == "") {
         raiseError("the environment variable name must not be empty (e.g. \"TZ\")");
@@ -242,7 +246,7 @@ export func addContainerEnv(c as Client, listName as string, key as string, valu
  * @return {int} number of variables deleted
  * @throws {Error} kind "routeros" on an empty list name or one with spaces
  */
-export func removeContainerEnvList(c as Client, listName as string) {
+export func removeContainerEnvList(c as Client, listName as string) as int {
     return removeListEntries($c, CONTAINER_ENVS_PATH, $listName, "env list");
 }
 
@@ -252,7 +256,7 @@ export func removeContainerEnvList(c as Client, listName as string) {
  * @param c {Client} an open client
  * @return {list of ContainerMount} every mount, across all lists
  */
-export func containerMounts(c as Client) {
+export func containerMounts(c as Client) as list of ContainerMount {
     def rows as list of map of string to string init getAll($c, CONTAINER_MOUNTS_PATH);
     def out as list of ContainerMount init [];
     for (def row in $rows) {
@@ -278,7 +282,11 @@ export func containerMounts(c as Client) {
  * @example
  *   mt.addContainerMount($c, "pihole-etc", "usb1/pihole/etc", "/etc/pihole");
  */
-export func addContainerMount(c as Client, listName as string, src as string, dst as string) {
+export func addContainerMount(
+    c as Client,
+    listName as string,
+    src as string,
+    dst as string) as string {
     ensureName($listName, "mount list");
     if (strings.trim($src) == "") {
         raiseError("the mount source must not be empty (a path on the router, e.g. \"usb1/pihole/etc\")");
@@ -300,7 +308,7 @@ export func addContainerMount(c as Client, listName as string, src as string, ds
  * @return {int} number of mounts deleted
  * @throws {Error} kind "routeros" on an empty list name or one with spaces
  */
-export func removeContainerMountList(c as Client, listName as string) {
+export func removeContainerMountList(c as Client, listName as string) as int {
     return removeListEntries($c, CONTAINER_MOUNTS_PATH, $listName, "mount list");
 }
 
@@ -318,7 +326,7 @@ export func removeContainerMountList(c as Client, listName as string) {
  * @example
  *   mt.setContainerEnvLists($c, "pihole", ["pihole-env"]);
  */
-export func setContainerEnvLists(c as Client, name as string, listNames as list of string) {
+export func setContainerEnvLists(c as Client, name as string, listNames as list of string) as null {
     def joined as string init joinListNames($listNames, "env list");
     set($c, CONTAINER_PATH, requiredContainerId($c, $name), {"envlists": $joined});
 }
@@ -336,7 +344,10 @@ export func setContainerEnvLists(c as Client, name as string, listNames as list 
  * @example
  *   mt.setContainerMountLists($c, "pihole", ["pihole-etc"]);
  */
-export func setContainerMountLists(c as Client, name as string, listNames as list of string) {
+export func setContainerMountLists(
+    c as Client,
+    name as string,
+    listNames as list of string) as null {
     def joined as string init joinListNames($listNames, "mount list");
     set($c, CONTAINER_PATH, requiredContainerId($c, $name), {"mountlists": $joined});
 }

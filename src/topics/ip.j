@@ -36,7 +36,7 @@ export def struct IpAddress {
  * @param c {Client} an open client
  * @return {list of IpAddress} static and dynamic addresses
  */
-export func ipAddresses(c as Client) {
+export func ipAddresses(c as Client) as list of IpAddress {
     def rows as list of map of string to string init getAll($c, IP_ADDRESS_PATH);
     def out as list of IpAddress init [];
     for (def row in $rows) {
@@ -58,7 +58,7 @@ export func ipAddresses(c as Client) {
  * @throws {Error} kind "routeros" on a malformed or IPv6 address, a
  *                 missing prefix, or an unknown interface
  */
-export func addIpAddress(c as Client, address as string, interfaceName as string) {
+export func addIpAddress(c as Client, address as string, interfaceName as string) as string {
     ensureIpv4Cidr($address, "address");
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     return add(
@@ -79,7 +79,7 @@ export func addIpAddress(c as Client, address as string, interfaceName as string
  * @throws {Error} kind "routeros" on a malformed address, or when the
  *                 router has no such static address
  */
-export func removeIpAddress(c as Client, address as string) {
+export func removeIpAddress(c as Client, address as string) as null {
     ensureCidr($address);
     def target as string init strings.trim($address);
     def row as map of string to string init {};

@@ -77,7 +77,7 @@ export def struct BridgePort {
  * @param c {Client} an open client
  * @return {list of Bridge} all bridges
  */
-export func bridges(c as Client) {
+export func bridges(c as Client) as list of Bridge {
     def rows as list of map of string to string init getAll($c, BRIDGE_PATH);
     def out as list of Bridge init [];
     for (def row in $rows) {
@@ -94,7 +94,7 @@ export func bridges(c as Client) {
  * @return {string} the RouterOS id of the new bridge
  * @throws {Error} kind "routeros" on an invalid name, kind "mikrotik" when the router refuses
  */
-export func addBridge(c as Client, name as string) {
+export func addBridge(c as Client, name as string) as string {
     ensureName($name, "bridge");
     return add($c, BRIDGE_PATH, {"name": $name});
 }
@@ -106,7 +106,7 @@ export func addBridge(c as Client, name as string) {
  * @param name {string} name of the bridge to delete
  * @throws {Error} kind "routeros" when no bridge has that name
  */
-export func removeBridge(c as Client, name as string) {
+export func removeBridge(c as Client, name as string) as null {
     remove($c, BRIDGE_PATH, requiredId($c, BRIDGE_PATH, $name, "bridge"));
 }
 
@@ -117,7 +117,7 @@ export func removeBridge(c as Client, name as string) {
  * @param bridgeName {string} name of the bridge
  * @return {list of BridgePort} the bridge's member ports
  */
-export func bridgePorts(c as Client, bridgeName as string) {
+export func bridgePorts(c as Client, bridgeName as string) as list of BridgePort {
     def rows as list of map of string to string init [];
     if ($bridgeName != "") {
         $rows = apiPrintWhere($c, BRIDGE_PORT_PATH, ["?bridge=" + $bridgeName]);
@@ -140,7 +140,7 @@ export func bridgePorts(c as Client, bridgeName as string) {
  * @return {string} the RouterOS id of the new bridge port
  * @throws {Error} kind "routeros" when the bridge does not exist or a name is invalid
  */
-export func addBridgePort(c as Client, bridgeName as string, interfaceName as string) {
+export func addBridgePort(c as Client, bridgeName as string, interfaceName as string) as string {
     ensureName($interfaceName, "interface");
     requiredId($c, BRIDGE_PATH, $bridgeName, "bridge");
     return add($c, BRIDGE_PORT_PATH, {"bridge": $bridgeName, "interface": $interfaceName});
@@ -153,7 +153,7 @@ export func addBridgePort(c as Client, bridgeName as string, interfaceName as st
  * @param interfaceName {string} name of the member interface
  * @throws {Error} kind "routeros" when the interface is on no bridge
  */
-export func removeBridgePort(c as Client, interfaceName as string) {
+export func removeBridgePort(c as Client, interfaceName as string) as null {
     def row as map of string to string init bridgePortOf($c, $interfaceName);
     if (len($row) == 0) {
         raiseError("interface \"" + $interfaceName + "\" is not a port of any bridge");
@@ -178,7 +178,7 @@ export func removeBridgePort(c as Client, interfaceName as string) {
  *   def ports as list of mt.BridgePort init mt.bridgePorts($c, "brlan");
  *   for (def p in $ports) { io.printf("%s offload=%t\n", $p.interfaceName, $p.hardwareOffload); }
  */
-export func setBridgePortHardwareOffload(c as Client, interfaceName as string, on as bool) {
+export func setBridgePortHardwareOffload(c as Client, interfaceName as string, on as bool) as null {
     def row as map of string to string init bridgePortOf($c, $interfaceName);
     if (len($row) == 0) {
         raiseError("interface \"" + $interfaceName + "\" is not a port of any bridge");
@@ -210,7 +210,7 @@ func bridgeFromRow(row as map of string to string) {
  * @param c {Client} an open client
  * @return {list of BridgeVlan} all VLAN-table entries
  */
-export func bridgeVlans(c as Client) {
+export func bridgeVlans(c as Client) as list of BridgeVlan {
     def rows as list of map of string to string init getAll($c, BRIDGE_VLAN_PATH);
     def out as list of BridgeVlan init [];
     for (def row in $rows) {
@@ -237,7 +237,7 @@ export func bridgeVlans(c as Client) {
  *   mt.setPortPvid($c, "brlan", "ether2", 10);
  *   mt.enableVlanFiltering($c, "brlan");   # last, once the table is right
  */
-export func enableVlanFiltering(c as Client, bridge as string) {
+export func enableVlanFiltering(c as Client, bridge as string) as null {
     set($c, BRIDGE_PATH, requiredId($c, BRIDGE_PATH, $bridge, "bridge"), {"vlan-filtering": "yes"});
 }
 
@@ -248,7 +248,7 @@ export func enableVlanFiltering(c as Client, bridge as string) {
  * @param bridge {string} the bridge name
  * @throws {Error} kind "routeros" when the bridge does not exist
  */
-export func disableVlanFiltering(c as Client, bridge as string) {
+export func disableVlanFiltering(c as Client, bridge as string) as null {
     set($c, BRIDGE_PATH, requiredId($c, BRIDGE_PATH, $bridge, "bridge"), {"vlan-filtering": "no"});
 }
 
@@ -276,7 +276,7 @@ export func addBridgeVlan(
     bridge as string,
     vlanId as int,
     tagged as string,
-    untagged as string) {
+    untagged as string) as string {
     ensureVlanId($vlanId);
     requiredId($c, BRIDGE_PATH, $bridge, "bridge");
     def vid as string init convert.toString($vlanId);
@@ -310,7 +310,7 @@ export func addBridgeVlan(
  * @param pvid {int}      VLAN id, 1-4094
  * @throws {Error} kind "routeros" on a bad id, or a port not on the bridge
  */
-export func setPortPvid(c as Client, bridge as string, port as string, pvid as int) {
+export func setPortPvid(c as Client, bridge as string, port as string, pvid as int) as null {
     ensureVlanId($pvid);
     def rows as list of map of string to string init apiPrintWhere(
         $c,
@@ -336,7 +336,7 @@ export func setPortPvid(c as Client, bridge as string, port as string, pvid as i
  * @throws {Error} kind "routeros" on a bad id, when no configured entry
  *                 holds it, or when its entry holds other VLANs too
  */
-export func removeBridgeVlan(c as Client, bridge as string, vlanId as int) {
+export func removeBridgeVlan(c as Client, bridge as string, vlanId as int) as null {
     ensureVlanId($vlanId);
     def vid as string init convert.toString($vlanId);
     def rows as list of map of string to string init apiPrintWhere(

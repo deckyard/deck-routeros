@@ -49,7 +49,7 @@ export def struct Client {
  * @param password {string} RouterOS password
  * @throws {Error} always, kind "routeros", before anything is dialled
  */
-export func connect(host as string, user as string, password as string) {
+export func connect(host as string, user as string, password as string) as null {
     refusePlainLogin();
 }
 
@@ -67,7 +67,7 @@ export func connect(host as string, user as string, password as string) {
  * @throws {Error} kind "mikrotik" when the login fails, a `net.NetError`
  *   (kind "net") when the router cannot be reached
  */
-export func connectTLS(host as string, user as string, password as string) {
+export func connectTLS(host as string, user as string, password as string) as Client {
     return Client{
         session: mikrotik.connect(mikrotik.optionsTLS($host, $user, $password)),
         user: $user,
@@ -95,7 +95,11 @@ export func connectTLS(host as string, user as string, password as string) {
  *   (kind "net") when the router cannot be reached or its certificate does
  *   not verify
  */
-export func connectTLSWithCA(host as string, user as string, password as string, caPem as string) {
+export func connectTLSWithCA(
+    host as string,
+    user as string,
+    password as string,
+    caPem as string) as Client {
     return connectWithCA($host, API_SSL_PORT, $user, $password, $caPem);
 }
 
@@ -119,7 +123,7 @@ export func connectWithCA(
     port as int,
     user as string,
     password as string,
-    caPem as string) {
+    caPem as string) as Client {
     return Client{
         session: mikrotik.connect(optionsWithCA($host, $port, $user, $password, $caPem)),
         user: $user,
@@ -178,7 +182,7 @@ export func connectWith(
     user as string,
     password as string,
     tls as bool,
-    allowInsecureAuth as bool) {
+    allowInsecureAuth as bool) as Client {
     ensurePort($port);
     def o as mikrotik.Options init mikrotik.optionsTLS($host, $user, $password);
     if (not $tls) {
@@ -213,7 +217,7 @@ func refusePlainLogin() {
  *
  * @param c {Client} the client to close
  */
-export func disconnect(c as Client) {
+export func disconnect(c as Client) as null {
     mikrotik.close($c.session);
 }
 
@@ -228,7 +232,7 @@ export func disconnect(c as Client) {
  * @return {list of map of string to string} one property map per item
  * @throws {Error} kind "routeros" on an empty path, kind "mikrotik" on a router error
  */
-export func getAll(c as Client, path as string) {
+export func getAll(c as Client, path as string) as list of map of string to string {
     return apiPrint($c, apiPath($path));
 }
 
@@ -241,7 +245,7 @@ export func getAll(c as Client, path as string) {
  * @return {string} the new item's RouterOS id
  * @throws {Error} kind "routeros" on an empty path, kind "mikrotik" when the router refuses
  */
-export func add(c as Client, path as string, attrs as map of string to string) {
+export func add(c as Client, path as string, attrs as map of string to string) as string {
     return apiRun($c, apiPath($path) + "/add", $attrs);
 }
 
@@ -255,7 +259,7 @@ export func add(c as Client, path as string, attrs as map of string to string) {
  * @param id {string}   the item id (e.g. "*3"), from `add` or a row's ".id"
  * @throws {Error} kind "routeros" on an empty path or id, kind "mikrotik" when the router refuses
  */
-export func remove(c as Client, path as string, id as string) {
+export func remove(c as Client, path as string, id as string) as null {
     ensureId($id);
     apiRun($c, apiPath($path) + "/remove", {".id": $id});
 }
@@ -269,7 +273,11 @@ export func remove(c as Client, path as string, id as string) {
  * @param attrs {map of string to string} the properties to change
  * @throws {Error} kind "routeros" on an empty path or id, kind "mikrotik" when the router refuses
  */
-export func set(c as Client, path as string, id as string, attrs as map of string to string) {
+export func set(
+    c as Client,
+    path as string,
+    id as string,
+    attrs as map of string to string) as null {
     ensureId($id);
     def merged as map of string to string init $attrs;
     $merged[".id"] = $id;
@@ -285,7 +293,11 @@ export func set(c as Client, path as string, id as string, attrs as map of strin
  * @param attrs {map of string to string} the properties to change
  * @throws {Error} kind "routeros" on an empty path or id, kind "mikrotik" when the router refuses
  */
-export func update(c as Client, path as string, id as string, attrs as map of string to string) {
+export func update(
+    c as Client,
+    path as string,
+    id as string,
+    attrs as map of string to string) as null {
     set($c, $path, $id, $attrs);
 }
 
@@ -300,7 +312,7 @@ export func update(c as Client, path as string, id as string, attrs as map of st
  * @param name {string} the value of the "name" property to look for
  * @return {map of string to string} the item's properties, empty when absent
  */
-export func findByName(c as Client, path as string, name as string) {
+export func findByName(c as Client, path as string, name as string) as map of string to string {
     def p as string init apiPath($path);
     def none as map of string to string init {};
     if ($name == "") {
@@ -318,7 +330,7 @@ export func findByName(c as Client, path as string, name as string) {
  * @param name {string} the value of the "name" property to look for
  * @return {string} the item id, "" when no item has that name
  */
-export func idByName(c as Client, path as string, name as string) {
+export func idByName(c as Client, path as string, name as string) as string {
     def row as map of string to string init findByName($c, $path, $name);
     return rowValue($row, ".id");
 }
@@ -331,7 +343,7 @@ export func idByName(c as Client, path as string, name as string) {
  * @param name {string} the name of the item to delete
  * @throws {Error} kind "routeros" when no item has that name
  */
-export func removeByName(c as Client, path as string, name as string) {
+export func removeByName(c as Client, path as string, name as string) as null {
     remove($c, $path, requiredId($c, $path, $name, "item"));
 }
 
@@ -342,7 +354,7 @@ export func removeByName(c as Client, path as string, name as string) {
  * @param path {string} RouterOS list path
  * @param id {string}   the item id
  */
-export func enable(c as Client, path as string, id as string) {
+export func enable(c as Client, path as string, id as string) as null {
     set($c, $path, $id, {"disabled": "no"});
 }
 
@@ -353,7 +365,7 @@ export func enable(c as Client, path as string, id as string) {
  * @param path {string} RouterOS list path
  * @param id {string}   the item id
  */
-export func disable(c as Client, path as string, id as string) {
+export func disable(c as Client, path as string, id as string) as null {
     set($c, $path, $id, {"disabled": "yes"});
 }
 
@@ -373,7 +385,7 @@ export func disable(c as Client, path as string, id as string) {
  * @example
  *   mt.moveRule($c, mt.FIREWALL_PATH, $acceptWgId, $dropNonLanId);
  */
-export func moveRule(c as Client, path as string, id as string, beforeId as string) {
+export func moveRule(c as Client, path as string, id as string, beforeId as string) as null {
     def p as string init apiPath($path);
     ensureId($id);
     def item as string init strings.trim($id);
@@ -401,7 +413,7 @@ export func moveRule(c as Client, path as string, id as string, beforeId as stri
  * @example
  *   mt.moveRuleToTop($c, mt.RAW_PATH, $dropBogonsId);
  */
-export func moveRuleToTop(c as Client, path as string, id as string) {
+export func moveRuleToTop(c as Client, path as string, id as string) as null {
     ensureId($id);
     def rows as list of map of string to string init apiPrintSelect(
         $c,
@@ -426,7 +438,7 @@ export func moveRuleToTop(c as Client, path as string, id as string) {
  * @param id {string}   the item to move
  * @throws {Error} kind "routeros" on an empty id
  */
-export func moveRuleToBottom(c as Client, path as string, id as string) {
+export func moveRuleToBottom(c as Client, path as string, id as string) as null {
     moveRule($c, $path, $id, "");
 }
 
@@ -1006,7 +1018,7 @@ func commentRows(c as Client, path as string, comments as list of string) {
  *   $c = mt.setVerbose($c, true);
  *   mt.addBridge($c, "brlan");     # prints: mt> /interface/bridge/add name=brlan
  */
-export func setVerbose(c as Client, enabled as bool) {
+export func setVerbose(c as Client, enabled as bool) as Client {
     return Client{session: $c.session, user: $c.user, verbose: $enabled};
 }
 
@@ -1016,7 +1028,7 @@ export func setVerbose(c as Client, enabled as bool) {
  * @param c {Client} an open client
  * @return {bool} true when command logging is on
  */
-export func isVerbose(c as Client) {
+export func isVerbose(c as Client) as bool {
     return $c.verbose;
 }
 

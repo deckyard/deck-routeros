@@ -77,7 +77,7 @@ export def struct WifiClient {
  * @param c {Client} an open client
  * @return {list of WirelessInterface} all wireless interfaces
  */
-export func wirelessInterfaces(c as Client) {
+export func wirelessInterfaces(c as Client) as list of WirelessInterface {
     def out as list of WirelessInterface init [];
     def rows as list of map of string to string init optionalMenuRows($c, WIRELESS_PATH);
     for (def row in $rows) {
@@ -107,7 +107,7 @@ export func setupWifiAccessPoint(
     c as Client,
     interfaceName as string,
     ssid as string,
-    password as string) {
+    password as string) as null {
     ensureSsid($ssid);
     ensureWifiPassword($password);
     def id as string init requiredId($c, WIRELESS_PATH, $interfaceName, "wireless interface");
@@ -127,7 +127,7 @@ export func setupWifiAccessPoint(
  * @param ssid {string} new name, 1-32 characters
  * @throws {Error} kind "routeros" on a bad SSID or unknown interface
  */
-export func setWifiSsid(c as Client, interfaceName as string, ssid as string) {
+export func setWifiSsid(c as Client, interfaceName as string, ssid as string) as null {
     ensureSsid($ssid);
     set(
         $c,
@@ -152,7 +152,7 @@ export func setWifiSsid(c as Client, interfaceName as string, ssid as string) {
  * @param password {string} new WPA2 passphrase, 8-63 characters
  * @throws {Error} kind "routeros" on a bad password or unknown interface
  */
-export func setWifiPassword(c as Client, interfaceName as string, password as string) {
+export func setWifiPassword(c as Client, interfaceName as string, password as string) as null {
     ensureWifiPassword($password);
     def rows as list of map of string to string init getAll($c, WIRELESS_PATH);
     def row as map of string to string init findRowByField($rows, "name", $interfaceName);
@@ -221,7 +221,7 @@ export func addVirtualAp(
     masterInterface as string,
     name as string,
     ssid as string,
-    password as string) {
+    password as string) as string {
     ensureName($name, "interface");
     ensureSsid($ssid);
     ensureWifiPassword($password);
@@ -252,7 +252,7 @@ export func addVirtualAp(
  * @throws {Error} kind "routeros" when the interface is unknown or is
  *                 a physical radio
  */
-export func removeVirtualAp(c as Client, name as string) {
+export func removeVirtualAp(c as Client, name as string) as null {
     def row as map of string to string init findByName($c, WIRELESS_PATH, $name);
     if (len($row) == 0) {
         raiseError("the wireless interface \"" + $name + "\" was not found on the router");
@@ -270,7 +270,7 @@ export func removeVirtualAp(c as Client, name as string) {
  * @param interfaceName {string} wireless interface
  * @throws {Error} kind "routeros" when no such wireless interface exists
  */
-export func enableWifi(c as Client, interfaceName as string) {
+export func enableWifi(c as Client, interfaceName as string) as null {
     enable($c, WIRELESS_PATH, requiredId($c, WIRELESS_PATH, $interfaceName, "wireless interface"));
 }
 
@@ -281,7 +281,7 @@ export func enableWifi(c as Client, interfaceName as string) {
  * @param interfaceName {string} wireless interface
  * @throws {Error} kind "routeros" when no such wireless interface exists
  */
-export func disableWifi(c as Client, interfaceName as string) {
+export func disableWifi(c as Client, interfaceName as string) as null {
     disable($c, WIRELESS_PATH, requiredId($c, WIRELESS_PATH, $interfaceName, "wireless interface"));
 }
 
@@ -294,7 +294,7 @@ export func disableWifi(c as Client, interfaceName as string) {
  * @param c {Client} an open client
  * @return {list of WifiClient} one entry per connected device
  */
-export func wifiClients(c as Client) {
+export func wifiClients(c as Client) as list of WifiClient {
     def out as list of WifiClient init [];
     def rows as list of map of string to string init optionalMenuRows(
         $c,

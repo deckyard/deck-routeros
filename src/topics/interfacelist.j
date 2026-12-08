@@ -33,7 +33,7 @@ export def struct InterfaceList {
  * @param c {Client} an open client
  * @return {list of InterfaceList} all lists
  */
-export func interfaceLists(c as Client) {
+export func interfaceLists(c as Client) as list of InterfaceList {
     def rows as list of map of string to string init getAll($c, INTERFACE_LIST_PATH);
     def out as list of InterfaceList init [];
     for (def row in $rows) {
@@ -63,7 +63,7 @@ export func interfaceLists(c as Client) {
  *   $r = mt.withComment($r, "drop from WAN");
  *   mt.addFirewallRule($c, $r);
  */
-export func addInterfaceList(c as Client, name as string, comment as string) {
+export func addInterfaceList(c as Client, name as string, comment as string) as string {
     ensureName($name, "interface list");
     def existing as string init idByName($c, INTERFACE_LIST_PATH, $name);
     if ($existing != "") {
@@ -83,7 +83,7 @@ export func addInterfaceList(c as Client, name as string, comment as string) {
  * @param name {string} the list name
  * @throws {Error} kind "routeros" when no list has that name
  */
-export func removeInterfaceList(c as Client, name as string) {
+export func removeInterfaceList(c as Client, name as string) as null {
     remove($c, INTERFACE_LIST_PATH, requiredId($c, INTERFACE_LIST_PATH, $name, "interface list"));
 }
 
@@ -96,7 +96,7 @@ export func removeInterfaceList(c as Client, name as string) {
  * @param listName {string} the list name
  * @return {list of string} member interface names, in router order
  */
-export func interfaceListMembers(c as Client, listName as string) {
+export func interfaceListMembers(c as Client, listName as string) as list of string {
     def out as list of string init [];
     if ($listName == "") {
         return $out;
@@ -125,7 +125,7 @@ export func interfaceListMembers(c as Client, listName as string) {
  * @return {string} the id of the new or existing membership
  * @throws {Error} kind "routeros" on a bad list name or unknown interface
  */
-export func addToInterfaceList(c as Client, listName as string, interfaceName as string) {
+export func addToInterfaceList(c as Client, listName as string, interfaceName as string) as string {
     ensureName($listName, "interface list");
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     if (idByName($c, INTERFACE_LIST_PATH, $listName) == "") {
@@ -151,7 +151,10 @@ export func addToInterfaceList(c as Client, listName as string, interfaceName as
  * @throws {Error} kind "routeros" on an empty or spaced name, or when the
  *                 interface is not in the list
  */
-export func removeFromInterfaceList(c as Client, listName as string, interfaceName as string) {
+export func removeFromInterfaceList(
+    c as Client,
+    listName as string,
+    interfaceName as string) as null {
     ensureName($listName, "interface list");
     ensureName($interfaceName, "interface");
     def rows as list of map of string to string init apiPrintWhere(

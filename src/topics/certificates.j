@@ -43,7 +43,7 @@ export def struct Certificate {
  * @param c {Client} an open client
  * @return {list of Certificate} all certificates
  */
-export func certificates(c as Client) {
+export func certificates(c as Client) as list of Certificate {
     def rows as list of map of string to string init getAll($c, CERTIFICATE_PATH);
     def out as list of Certificate init [];
     for (def row in $rows) {
@@ -60,7 +60,7 @@ export func certificates(c as Client) {
  * @return {Certificate} the certificate
  * @throws {Error} kind "routeros" when no certificate has that name
  */
-export func certificateByName(c as Client, name as string) {
+export func certificateByName(c as Client, name as string) as Certificate {
     def row as map of string to string init findByName($c, CERTIFICATE_PATH, $name);
     if (len($row) == 0) {
         raiseError("the certificate \"" + $name + "\" was not found on the router");
@@ -79,7 +79,7 @@ export func certificateByName(c as Client, name as string) {
  * @param withinDays {int} the horizon in days (e.g. 30)
  * @return {list of Certificate} certificates expiring within the horizon
  */
-export func expiringCertificates(c as Client, withinDays as int) {
+export func expiringCertificates(c as Client, withinDays as int) as list of Certificate {
     return expiringFrom(certificates($c), $withinDays);
 }
 
@@ -104,7 +104,11 @@ export func expiringCertificates(c as Client, withinDays as int) {
  *                 holds a space or comma, days outside 1-7300, or a name
  *                 already taken
  */
-export func generateSelfSigned(c as Client, name as string, commonName as string, days as int) {
+export func generateSelfSigned(
+    c as Client,
+    name as string,
+    commonName as string,
+    days as int) as string {
     ensureName($name, "certificate");
     if (strings.trim($commonName) == "") {
         raiseError("the common name must not be empty - use the name clients will connect to");
@@ -165,7 +169,7 @@ func subjectAltNameFor(commonName as string) {
  *                 kind "mikrotik" when the challenge fails (port 80
  *                 unreachable, wrong name)
  */
-export func enableLetsEncrypt(c as Client, dnsName as string) {
+export func enableLetsEncrypt(c as Client, dnsName as string) as null {
     def target as string init strings.trim($dnsName);
     ensureHost($target);
     apiTalk($c, "/certificate/enable-ssl-certificate", {"dns-name": $target});
@@ -188,7 +192,11 @@ export func enableLetsEncrypt(c as Client, dnsName as string) {
  *                 "BEGIN CERTIFICATE", a key PEM without "PRIVATE KEY", or
  *                 when `<name>.crt` or `<name>.key` already exists
  */
-export func importCertificatePem(c as Client, name as string, certPem as string, keyPem as string) {
+export func importCertificatePem(
+    c as Client,
+    name as string,
+    certPem as string,
+    keyPem as string) as null {
     ensureName($name, "certificate");
     ensurePemCertificate($certPem);
     ensurePemKey($keyPem);
@@ -259,7 +267,10 @@ func discardFiles(c as Client, names as list of string) {
  * @param certName {string}    the certificate's store name
  * @throws {Error} kind "routeros" on a non-SSL service or unknown certificate
  */
-export func assignServiceCertificate(c as Client, serviceName as string, certName as string) {
+export func assignServiceCertificate(
+    c as Client,
+    serviceName as string,
+    certName as string) as null {
     if (not lists.contains(SSL_SERVICES, $serviceName)) {
         raiseError("\"" + $serviceName + "\" takes no certificate - use one of: " +
             strings.join(SSL_SERVICES, ", "));
@@ -281,7 +292,7 @@ export func assignServiceCertificate(c as Client, serviceName as string, certNam
  * @param name {string} the certificate's store name
  * @throws {Error} kind "routeros" when no certificate has that name
  */
-export func removeCertificate(c as Client, name as string) {
+export func removeCertificate(c as Client, name as string) as null {
     remove($c, CERTIFICATE_PATH, requiredId($c, CERTIFICATE_PATH, $name, "certificate"));
 }
 

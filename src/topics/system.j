@@ -101,7 +101,7 @@ export def struct SystemInfo {
  * @param c {Client} an open client
  * @return {SystemInfo} the snapshot
  */
-export func systemInfo(c as Client) {
+export func systemInfo(c as Client) as SystemInfo {
     return systemInfoFromRow(singleRow($c, SYSTEM_RESOURCE_PATH));
 }
 
@@ -111,7 +111,7 @@ export func systemInfo(c as Client) {
  * @param c {Client} an open client
  * @return {string} the router name
  */
-export func identity(c as Client) {
+export func identity(c as Client) as string {
     return rowValue(singleRow($c, SYSTEM_IDENTITY_PATH), "name");
 }
 
@@ -122,7 +122,7 @@ export func identity(c as Client) {
  * @param name {string} the new router name
  * @throws {Error} kind "routeros" on an empty name
  */
-export func setIdentity(c as Client, name as string) {
+export func setIdentity(c as Client, name as string) as null {
     if (strings.trim($name) == "") {
         raiseError("the router name must not be empty");
     }
@@ -135,7 +135,7 @@ export func setIdentity(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of Package} the installed packages
  */
-export func packages(c as Client) {
+export func packages(c as Client) as list of Package {
     def rows as list of map of string to string init getAll($c, SYSTEM_PACKAGE_PATH);
     def out as list of Package init [];
     for (def row in $rows) {
@@ -159,7 +159,7 @@ export func packages(c as Client) {
  *       io.printf("%s -> %s\n", $st.installedVersion, $st.latestVersion);
  *   }
  */
-export func checkForUpdates(c as Client) {
+export func checkForUpdates(c as Client) as UpdateStatus {
     def none as map of string to string init {};
     def rows as list of map of string to string init apiTalk(
         $c,
@@ -178,7 +178,7 @@ export func checkForUpdates(c as Client) {
  * @return {UpdateStatus} the updater state after the download
  * @throws {Error} kind "mikrotik" when the download fails
  */
-export func downloadUpdates(c as Client) {
+export func downloadUpdates(c as Client) as UpdateStatus {
     def none as map of string to string init {};
     def rows as list of map of string to string init apiTalk(
         $c,
@@ -200,7 +200,7 @@ export func downloadUpdates(c as Client) {
  *                 command was sent is expected and swallowed, any other
  *                 transport error (never connected, not sent) is thrown
  */
-export func installUpdates(c as Client) {
+export func installUpdates(c as Client) as null {
     runSystemCommand($c, SYSTEM_UPDATE_PATH + "/install");
 }
 
@@ -210,7 +210,7 @@ export func installUpdates(c as Client) {
  * @param c {Client} an open client
  * @return {Routerboard} the routerboard state; check `upgradeAvailable`
  */
-export func routerboard(c as Client) {
+export func routerboard(c as Client) as Routerboard {
     return routerboardFromRow(singleRow($c, SYSTEM_ROUTERBOARD_PATH));
 }
 
@@ -225,7 +225,7 @@ export func routerboard(c as Client) {
  * @param c {Client} an open client
  * @throws {Error} kind "mikrotik" when the router refuses
  */
-export func upgradeRouterboard(c as Client) {
+export func upgradeRouterboard(c as Client) as null {
     def none as map of string to string init {};
     apiRun($c, SYSTEM_ROUTERBOARD_PATH + "/upgrade", $none);
 }
@@ -243,7 +243,7 @@ export func upgradeRouterboard(c as Client) {
  *                 any other transport error (never connected, not sent)
  *                 is thrown
  */
-export func reboot(c as Client) {
+export func reboot(c as Client) as null {
     runSystemCommand($c, "/system/reboot");
 }
 
@@ -259,7 +259,7 @@ export func reboot(c as Client) {
  *                 expected and swallowed, any other transport error
  *                 (never connected, not sent) is thrown
  */
-export func shutdown(c as Client) {
+export func shutdown(c as Client) as null {
     runSystemCommand($c, "/system/shutdown");
 }
 
@@ -457,7 +457,7 @@ export def struct DeviceMode {
  *   def d as mt.DeviceMode init mt.deviceMode($c);
  *   if (not $d.scheduler) { io.printf("scheduler is gated off in %s mode\n", $d.mode); }
  */
-export func deviceMode(c as Client) {
+export func deviceMode(c as Client) as DeviceMode {
     return deviceModeFromRow(singleRow($c, DEVICE_MODE_PATH));
 }
 
@@ -484,7 +484,7 @@ export func deviceMode(c as Client) {
  *   # now power-cycle the router, then:
  *   #   io.printf("%s\n", mt.deviceMode($c).mode);
  */
-export func updateDeviceMode(c as Client, mode as string) {
+export func updateDeviceMode(c as Client, mode as string) as null {
     def target as string init strings.trim($mode);
     ensureDeviceMode($target);
     apiRun($c, DEVICE_MODE_UPDATE_COMMAND, {"mode": $target});

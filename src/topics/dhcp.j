@@ -109,7 +109,7 @@ export def struct DhcpClient {
  * @param c {Client} an open client
  * @return {list of DhcpServer} all DHCP servers
  */
-export func dhcpServers(c as Client) {
+export func dhcpServers(c as Client) as list of DhcpServer {
     def rows as list of map of string to string init getAll($c, DHCP_SERVER_PATH);
     def out as list of DhcpServer init [];
     for (def row in $rows) {
@@ -157,7 +157,7 @@ export func setupDhcp(
     gateway as string,
     rangeFrom as string,
     rangeTo as string,
-    dns as string) {
+    dns as string) as string {
     ensureName($name, "DHCP server");
     def net as string init strings.trim($network);
     def gw as string init strings.trim($gateway);
@@ -199,7 +199,7 @@ export func setupDhcp(
  * @param network {string} the CIDR string given to `setupDhcp`
  * @throws {Error} kind "routeros" when none of the three pieces exists
  */
-export func teardownDhcp(c as Client, name as string, network as string) {
+export func teardownDhcp(c as Client, name as string, network as string) as null {
     if (teardownDhcpPieces($c, $name, $network) == 0) {
         raiseError("no DHCP setup named \"" + $name + "\" for network \"" + $network +
             "\" was found");
@@ -248,7 +248,7 @@ func teardownDhcpPieces(c as Client, name as string, network as string) {
  * @param c {Client} an open client
  * @return {list of DhcpLease} all leases
  */
-export func dhcpLeases(c as Client) {
+export func dhcpLeases(c as Client) as list of DhcpLease {
     def rows as list of map of string to string init getAll($c, DHCP_LEASE_PATH);
     def out as list of DhcpLease init [];
     for (def row in $rows) {
@@ -272,7 +272,11 @@ export func dhcpLeases(c as Client) {
  * @throws {Error} kind "routeros" on a malformed or IPv6 address, or a
  *                 malformed MAC
  */
-export func addStaticLease(c as Client, address as string, mac as string, comment as string) {
+export func addStaticLease(
+    c as Client,
+    address as string,
+    mac as string,
+    comment as string) as string {
     def target as string init strings.trim($address);
     ensureIpv4Address($target, "lease address");
     ensureMac($mac);
@@ -293,7 +297,7 @@ export func addStaticLease(c as Client, address as string, mac as string, commen
  * @param mac {string} device MAC, any case
  * @throws {Error} kind "routeros" on a malformed MAC or when no lease exists
  */
-export func removeLeaseByMac(c as Client, mac as string) {
+export func removeLeaseByMac(c as Client, mac as string) as null {
     ensureMac($mac);
     def wanted as string init strings.upper($mac);
     def rows as list of map of string to string init apiPrintWhere(
@@ -313,7 +317,7 @@ export func removeLeaseByMac(c as Client, mac as string) {
  * @param c {Client} an open client
  * @return {list of DhcpClient} all DHCP clients with their lease state
  */
-export func dhcpClients(c as Client) {
+export func dhcpClients(c as Client) as list of DhcpClient {
     def rows as list of map of string to string init getAll($c, DHCP_CLIENT_PATH);
     def out as list of DhcpClient init [];
     for (def row in $rows) {
@@ -338,7 +342,7 @@ export func dhcpClients(c as Client) {
  *   mt.setupWan($c, "ether1");
  *   mt.addMasquerade($c, "ether1", "lan to internet");
  */
-export func setupWan(c as Client, interfaceName as string) {
+export func setupWan(c as Client, interfaceName as string) as string {
     return setupWanWith($c, $interfaceName, true, true);
 }
 
@@ -361,7 +365,7 @@ export func setupWanWith(
     c as Client,
     interfaceName as string,
     usePeerDns as bool,
-    addDefaultRoute as bool) {
+    addDefaultRoute as bool) as string {
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     def existing as map of string to string init dhcpClientOn($c, $interfaceName);
     if (len($existing) > 0) {
@@ -388,7 +392,7 @@ export func setupWanWith(
  *   def wan as mt.DhcpClient init mt.wanStatus($c, "ether1");
  *   if ($wan.bound) { io.printf("online as %s\n", $wan.address); }
  */
-export func wanStatus(c as Client, interfaceName as string) {
+export func wanStatus(c as Client, interfaceName as string) as DhcpClient {
     def row as map of string to string init dhcpClientOn($c, $interfaceName);
     if (len($row) == 0) {
         raiseError("no DHCP client runs on \"" + $interfaceName + "\" - set one up with setupWan");
@@ -403,7 +407,7 @@ export func wanStatus(c as Client, interfaceName as string) {
  * @param interfaceName {string} the interface the DHCP client runs on
  * @throws {Error} kind "routeros" when no DHCP client runs on that interface
  */
-export func renewWan(c as Client, interfaceName as string) {
+export func renewWan(c as Client, interfaceName as string) as null {
     apiRun($c, DHCP_CLIENT_PATH + "/renew", {".id": requiredDhcpClientId($c, $interfaceName)});
 }
 
@@ -417,7 +421,7 @@ export func renewWan(c as Client, interfaceName as string) {
  * @param interfaceName {string} the interface the DHCP client runs on
  * @throws {Error} kind "routeros" when no DHCP client runs on that interface
  */
-export func removeDhcpClient(c as Client, interfaceName as string) {
+export func removeDhcpClient(c as Client, interfaceName as string) as null {
     remove($c, DHCP_CLIENT_PATH, requiredDhcpClientId($c, $interfaceName));
 }
 
@@ -428,7 +432,7 @@ export func removeDhcpClient(c as Client, interfaceName as string) {
  * @param interfaceName {string} the interface the DHCP client runs on
  * @throws {Error} kind "routeros" when no DHCP client runs on that interface
  */
-export func enableDhcpClient(c as Client, interfaceName as string) {
+export func enableDhcpClient(c as Client, interfaceName as string) as null {
     enable($c, DHCP_CLIENT_PATH, requiredDhcpClientId($c, $interfaceName));
 }
 
@@ -439,7 +443,7 @@ export func enableDhcpClient(c as Client, interfaceName as string) {
  * @param interfaceName {string} the interface the DHCP client runs on
  * @throws {Error} kind "routeros" when no DHCP client runs on that interface
  */
-export func disableDhcpClient(c as Client, interfaceName as string) {
+export func disableDhcpClient(c as Client, interfaceName as string) as null {
     disable($c, DHCP_CLIENT_PATH, requiredDhcpClientId($c, $interfaceName));
 }
 
@@ -572,7 +576,7 @@ export def struct DhcpRelay {
  * @param c {Client} an open client
  * @return {list of DhcpRelay} all relays
  */
-export func dhcpRelays(c as Client) {
+export func dhcpRelays(c as Client) as list of DhcpRelay {
     def rows as list of map of string to string init getAll($c, DHCP_RELAY_PATH);
     def out as list of DhcpRelay init [];
     for (def row in $rows) {
@@ -603,7 +607,7 @@ export func addDhcpRelay(
     c as Client,
     name as string,
     interfaceName as string,
-    serverAddress as string) {
+    serverAddress as string) as string {
     ensureName($name, "DHCP relay");
     def server as string init strings.trim($serverAddress);
     ensureIpv4Address($server, "DHCP server address");
@@ -625,7 +629,7 @@ export func addDhcpRelay(
  * @param name {string} relay name
  * @throws {Error} kind "routeros" when no relay has that name
  */
-export func removeDhcpRelay(c as Client, name as string) {
+export func removeDhcpRelay(c as Client, name as string) as null {
     remove($c, DHCP_RELAY_PATH, requiredId($c, DHCP_RELAY_PATH, $name, "DHCP relay"));
 }
 

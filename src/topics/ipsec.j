@@ -81,7 +81,7 @@ export def struct IpsecActivePeer {
  * @param c {Client} an open client
  * @return {list of IpsecPeer} all peers
  */
-export func ipsecPeers(c as Client) {
+export func ipsecPeers(c as Client) as list of IpsecPeer {
     def rows as list of map of string to string init getAll($c, IPSEC_PEER_PATH);
     def out as list of IpsecPeer init [];
     for (def row in $rows) {
@@ -96,7 +96,7 @@ export func ipsecPeers(c as Client) {
  * @param c {Client} an open client
  * @return {list of IpsecPolicy} all policies; `active` is the health flag
  */
-export func ipsecPolicies(c as Client) {
+export func ipsecPolicies(c as Client) as list of IpsecPolicy {
     def rows as list of map of string to string init getAll($c, IPSEC_POLICY_PATH);
     def out as list of IpsecPolicy init [];
     for (def row in $rows) {
@@ -111,7 +111,7 @@ export func ipsecPolicies(c as Client) {
  * @param c {Client} an open client
  * @return {list of IpsecActivePeer} live peers; `established` is the health flag
  */
-export func ipsecActive(c as Client) {
+export func ipsecActive(c as Client) as list of IpsecActivePeer {
     def rows as list of map of string to string init getAll($c, IPSEC_ACTIVE_PATH);
     def out as list of IpsecActivePeer init [];
     for (def row in $rows) {
@@ -159,7 +159,7 @@ export func setupIpsecTunnel(
     peerAddress as string,
     psk as string,
     localSubnet as string,
-    remoteSubnet as string) {
+    remoteSubnet as string) as string {
     ensureName($name, "IPsec tunnel");
     def remote as string init strings.trim($peerAddress);
     ensureHost($remote);
@@ -203,7 +203,7 @@ export func setupIpsecTunnel(
  * @throws {Error} kind "routeros" on an empty or spaced name, or when
  *         nothing of the tunnel exists
  */
-export func teardownIpsecTunnel(c as Client, name as string) {
+export func teardownIpsecTunnel(c as Client, name as string) as null {
     ensureName($name, "IPsec tunnel");
     def found as int init 0;
     for (def path in [IPSEC_POLICY_PATH, IPSEC_IDENTITY_PATH]) {
@@ -442,7 +442,7 @@ export func setupIkev2Server(
     name as string,
     certificate as string,
     poolRange as string,
-    dns as string) {
+    dns as string) as string {
     ensureName($name, "IKEv2 server");
     requiredId($c, CERTIFICATE_PATH, $certificate, "certificate");
     ensureIpAddress($dns);

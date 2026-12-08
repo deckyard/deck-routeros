@@ -47,7 +47,7 @@ export def struct FlowTarget {
  * @param c {Client} an open client
  * @return {TrafficFlowSettings} the settings
  */
-export func trafficFlowStatus(c as Client) {
+export func trafficFlowStatus(c as Client) as TrafficFlowSettings {
     return trafficFlowFromRow(singleRow($c, TRAFFIC_FLOW_PATH));
 }
 
@@ -57,7 +57,7 @@ export func trafficFlowStatus(c as Client) {
  * @param c {Client} an open client
  * @return {list of FlowTarget} all collectors
  */
-export func flowTargets(c as Client) {
+export func flowTargets(c as Client) as list of FlowTarget {
     def rows as list of map of string to string init getAll($c, TRAFFIC_FLOW_TARGET_PATH);
     def out as list of FlowTarget init [];
     for (def row in $rows) {
@@ -77,7 +77,7 @@ export func flowTargets(c as Client) {
  *   mt.enableTrafficFlow($c);
  *   mt.addFlowTarget($c, "10.0.9.30", 2055, "ipfix");
  */
-export func enableTrafficFlow(c as Client) {
+export func enableTrafficFlow(c as Client) as null {
     apiRun($c, TRAFFIC_FLOW_PATH + "/set", {"enabled": "yes", "interfaces": "all"});
 }
 
@@ -86,7 +86,7 @@ export func enableTrafficFlow(c as Client) {
  *
  * @param c {Client} an open client
  */
-export func disableTrafficFlow(c as Client) {
+export func disableTrafficFlow(c as Client) as null {
     apiRun($c, TRAFFIC_FLOW_PATH + "/set", {"enabled": "no"});
 }
 
@@ -105,7 +105,11 @@ export func disableTrafficFlow(c as Client) {
  * @return {string} the RouterOS id of the new or existing target
  * @throws {Error} kind "routeros" on a bad address, port or version
  */
-export func addFlowTarget(c as Client, address as string, port as int, version as string) {
+export func addFlowTarget(
+    c as Client,
+    address as string,
+    port as int,
+    version as string) as string {
     def collector as string init strings.trim($address);
     ensureIpAddress($collector);
     ensurePort($port);
@@ -172,7 +176,7 @@ func flowTargetAddress(row as map of string to string) {
  * @param address {string} collector address
  * @throws {Error} kind "routeros" when no target has that address
  */
-export func removeFlowTarget(c as Client, address as string) {
+export func removeFlowTarget(c as Client, address as string) as null {
     def target as string init strings.trim($address);
     def rows as list of map of string to string init getAll($c, TRAFFIC_FLOW_TARGET_PATH);
     for (def row in $rows) {

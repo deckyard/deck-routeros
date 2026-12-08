@@ -37,7 +37,7 @@ export def struct Vlan {
  * @param c {Client} an open client
  * @return {list of Vlan} all VLAN interfaces
  */
-export func vlans(c as Client) {
+export func vlans(c as Client) as list of Vlan {
     def rows as list of map of string to string init getAll($c, VLAN_PATH);
     def out as list of Vlan init [];
     for (def row in $rows) {
@@ -54,7 +54,7 @@ export func vlans(c as Client) {
  * @return {Vlan} the VLAN
  * @throws {Error} kind "routeros" when no VLAN has that name
  */
-export func vlanByName(c as Client, name as string) {
+export func vlanByName(c as Client, name as string) as Vlan {
     def row as map of string to string init findByName($c, VLAN_PATH, $name);
     if (len($row) == 0) {
         raiseError("the VLAN \"" + $name + "\" was not found on the router");
@@ -80,7 +80,7 @@ export func vlanByName(c as Client, name as string) {
  *   mt.addVlan($c, "vlanoffice", 20, "ether2");
  *   mt.addIpAddress($c, "10.20.0.1/24", "vlanoffice");
  */
-export func addVlan(c as Client, name as string, vlanId as int, interfaceName as string) {
+export func addVlan(c as Client, name as string, vlanId as int, interfaceName as string) as string {
     ensureName($name, "VLAN");
     ensureVlanId($vlanId);
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
@@ -97,7 +97,7 @@ export func addVlan(c as Client, name as string, vlanId as int, interfaceName as
  * @param name {string} VLAN interface name
  * @throws {Error} kind "routeros" when no VLAN has that name
  */
-export func removeVlan(c as Client, name as string) {
+export func removeVlan(c as Client, name as string) as null {
     remove($c, VLAN_PATH, requiredId($c, VLAN_PATH, $name, "VLAN"));
 }
 
@@ -108,7 +108,7 @@ export func removeVlan(c as Client, name as string) {
  * @param name {string} VLAN interface name
  * @throws {Error} kind "routeros" when no VLAN has that name
  */
-export func enableVlan(c as Client, name as string) {
+export func enableVlan(c as Client, name as string) as null {
     enable($c, VLAN_PATH, requiredId($c, VLAN_PATH, $name, "VLAN"));
 }
 
@@ -119,7 +119,7 @@ export func enableVlan(c as Client, name as string) {
  * @param name {string} VLAN interface name
  * @throws {Error} kind "routeros" when no VLAN has that name
  */
-export func disableVlan(c as Client, name as string) {
+export func disableVlan(c as Client, name as string) as null {
     disable($c, VLAN_PATH, requiredId($c, VLAN_PATH, $name, "VLAN"));
 }
 

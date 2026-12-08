@@ -55,7 +55,7 @@ export def struct OvpnClient {
  * @param c {Client} an open client
  * @return {OvpnServer} the server state
  */
-export func ovpnServerStatus(c as Client) {
+export func ovpnServerStatus(c as Client) as OvpnServer {
     return ovpnServerFromRow(singleRow($c, OVPN_SERVER_PATH));
 }
 
@@ -75,7 +75,7 @@ export func ovpnServerStatus(c as Client) {
  *   mt.enableOvpnServer($c, "router-le-cert", 1194);
  *   mt.addVpnUser($c, "carol", "her password", "ovpn", "laptop");
  */
-export func enableOvpnServer(c as Client, certificate as string, port as int) {
+export func enableOvpnServer(c as Client, certificate as string, port as int) as null {
     ensurePort($port);
     requiredId($c, CERTIFICATE_PATH, $certificate, "certificate");
     apiRun(
@@ -95,7 +95,7 @@ export func enableOvpnServer(c as Client, certificate as string, port as int) {
  *
  * @param c {Client} an open client
  */
-export func disableOvpnServer(c as Client) {
+export func disableOvpnServer(c as Client) as null {
     apiRun($c, OVPN_SERVER_PATH + "/set", {"enabled": "no"});
     removeInputAcceptsByPrefix($c, "ovpn: server");
 }
@@ -106,7 +106,7 @@ export func disableOvpnServer(c as Client) {
  * @param c {Client} an open client
  * @return {list of OvpnClient} all OpenVPN clients
  */
-export func ovpnClients(c as Client) {
+export func ovpnClients(c as Client) as list of OvpnClient {
     def rows as list of map of string to string init getAll($c, OVPN_CLIENT_PATH);
     def out as list of OvpnClient init [];
     for (def row in $rows) {
@@ -139,7 +139,7 @@ export func addOvpnClient(
     name as string,
     serverAddress as string,
     user as string,
-    password as string) {
+    password as string) as string {
     return addOvpnClientWith($c, $name, $serverAddress, $user, $password, true);
 }
 
@@ -168,7 +168,7 @@ export func addOvpnClientWith(
     serverAddress as string,
     user as string,
     password as string,
-    verifyServerCertificate as bool) {
+    verifyServerCertificate as bool) as string {
     return vpnClientAdd(
         $c,
         OVPN_CLIENT_PATH,
@@ -187,7 +187,7 @@ export func addOvpnClientWith(
  * @param name {string} client interface name
  * @throws {Error} kind "routeros" when no such client exists
  */
-export func removeOvpnClient(c as Client, name as string) {
+export func removeOvpnClient(c as Client, name as string) as null {
     remove($c, OVPN_CLIENT_PATH, requiredId($c, OVPN_CLIENT_PATH, $name, "OpenVPN client"));
 }
 

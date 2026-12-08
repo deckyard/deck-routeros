@@ -68,7 +68,7 @@ export def struct MangleRule {
  * @param c {Client} an open client
  * @return {list of MangleRule} all mangle rules
  */
-export func mangleRules(c as Client) {
+export func mangleRules(c as Client) as list of MangleRule {
     def rows as list of map of string to string init getAll($c, MANGLE_PATH);
     def out as list of MangleRule init [];
     for (def row in $rows) {
@@ -103,7 +103,7 @@ export func mangleRules(c as Client) {
  *   $m = mt.withDstPort($m, "5060-5200");
  *   mt.setupPacketMark($c, "voip", $m);
  */
-export func setupPacketMark(c as Client, markName as string, matcher as FirewallRule) {
+export func setupPacketMark(c as Client, markName as string, matcher as FirewallRule) as string {
     ensureName($markName, "packet mark");
     def pair as list of map of string to string init packetMarkRuleAttrs($matcher, $markName);
     def rows as list of map of string to string init commentRows(
@@ -133,7 +133,7 @@ export func setupPacketMark(c as Client, markName as string, matcher as Firewall
  * @param markName {string} mark given to `setupPacketMark`
  * @throws {Error} kind "routeros" when no rule of that mark exists
  */
-export func removePacketMark(c as Client, markName as string) {
+export func removePacketMark(c as Client, markName as string) as null {
     def rows as list of map of string to string init commentRows(
         $c,
         MANGLE_PATH,
@@ -169,7 +169,7 @@ export func removePacketMark(c as Client, markName as string) {
  * @return {string} id of the new or existing marking rule
  * @throws {Error} kind "routeros" on a bad mark name or address
  */
-export func markRoutingFor(c as Client, markName as string, srcAddress as string) {
+export func markRoutingFor(c as Client, markName as string, srcAddress as string) as string {
     ensureName($markName, "routing mark");
     def src as string init strings.trim($srcAddress);
     if (strings.contains($src, "/")) {
@@ -194,7 +194,7 @@ export func markRoutingFor(c as Client, markName as string, srcAddress as string
  * @param srcAddress {string} source as given to `markRoutingFor`
  * @throws {Error} kind "routeros" when no such rule exists
  */
-export func removeRoutingMark(c as Client, markName as string, srcAddress as string) {
+export func removeRoutingMark(c as Client, markName as string, srcAddress as string) as null {
     def comment as string init "route mark: " + $markName + " for " + strings.trim($srcAddress);
     def rows as list of map of string to string init commentRows($c, MANGLE_PATH, [$comment]);
     def row as map of string to string init findRowByField($rows, "comment", $comment);
@@ -220,7 +220,7 @@ export func removeRoutingMark(c as Client, markName as string, srcAddress as str
  * @example
  *   mt.clampTcpMss($c, "pppoewan");
  */
-export func clampTcpMss(c as Client, interfaceName as string) {
+export func clampTcpMss(c as Client, interfaceName as string) as null {
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     def rows as list of map of string to string init commentRows(
         $c,
@@ -246,7 +246,7 @@ export func clampTcpMss(c as Client, interfaceName as string) {
  * @param interfaceName {string} interface the clamp was set on
  * @throws {Error} kind "routeros" when no clamp rule exists there
  */
-export func removeTcpMssClamp(c as Client, interfaceName as string) {
+export func removeTcpMssClamp(c as Client, interfaceName as string) as null {
     def rows as list of map of string to string init commentRows(
         $c,
         MANGLE_PATH,
@@ -387,7 +387,7 @@ func mangleFromRow(row as map of string to string) {
  * @param beforeId {string} rule to land above, "" for the bottom
  * @throws {Error} kind "routeros" on an empty id or a self-move
  */
-export func moveMangleRule(c as Client, id as string, beforeId as string) {
+export func moveMangleRule(c as Client, id as string, beforeId as string) as null {
     moveRule($c, MANGLE_PATH, $id, $beforeId);
 }
 
@@ -401,7 +401,10 @@ export func moveMangleRule(c as Client, id as string, beforeId as string) {
  *        the bottom
  * @throws {Error} kind "routeros" when either comment matches no rule
  */
-export func moveMangleRuleByComment(c as Client, comment as string, beforeComment as string) {
+export func moveMangleRuleByComment(
+    c as Client,
+    comment as string,
+    beforeComment as string) as null {
     def target as string init mangleIdByComment($c, $comment);
     def dest as string init "";
     if (strings.trim($beforeComment) != "") {

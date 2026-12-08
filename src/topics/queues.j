@@ -46,7 +46,7 @@ export def struct SimpleQueue {
  * @param c {Client} an open client
  * @return {list of SimpleQueue} all simple queues
  */
-export func simpleQueues(c as Client) {
+export func simpleQueues(c as Client) as list of SimpleQueue {
     def rows as list of map of string to string init getAll($c, QUEUE_SIMPLE_PATH);
     def out as list of SimpleQueue init [];
     for (def row in $rows) {
@@ -82,7 +82,7 @@ export func limitBandwidth(
     name as string,
     target as string,
     upload as string,
-    download as string) {
+    download as string) as string {
     ensureName($name, "queue");
     def tgt as string init normalizedQueueTarget($c, $target);
     def maxLimit as string init normalizedRate($upload) + "/" + normalizedRate($download);
@@ -98,7 +98,11 @@ export func limitBandwidth(
  * @param download {string} new download ceiling
  * @throws {Error} kind "routeros" on a bad rate or an unknown queue
  */
-export func setBandwidthLimit(c as Client, name as string, upload as string, download as string) {
+export func setBandwidthLimit(
+    c as Client,
+    name as string,
+    upload as string,
+    download as string) as null {
     def maxLimit as string init normalizedRate($upload) + "/" + normalizedRate($download);
     set(
         $c,
@@ -114,7 +118,7 @@ export func setBandwidthLimit(c as Client, name as string, upload as string, dow
  * @param name {string} queue name
  * @throws {Error} kind "routeros" when no queue has that name
  */
-export func removeSimpleQueue(c as Client, name as string) {
+export func removeSimpleQueue(c as Client, name as string) as null {
     remove($c, QUEUE_SIMPLE_PATH, requiredId($c, QUEUE_SIMPLE_PATH, $name, "simple queue"));
 }
 
@@ -125,7 +129,7 @@ export func removeSimpleQueue(c as Client, name as string) {
  * @param name {string} queue name
  * @throws {Error} kind "routeros" when no queue has that name
  */
-export func enableSimpleQueue(c as Client, name as string) {
+export func enableSimpleQueue(c as Client, name as string) as null {
     enable($c, QUEUE_SIMPLE_PATH, requiredId($c, QUEUE_SIMPLE_PATH, $name, "simple queue"));
 }
 
@@ -136,7 +140,7 @@ export func enableSimpleQueue(c as Client, name as string) {
  * @param name {string} queue name
  * @throws {Error} kind "routeros" when no queue has that name
  */
-export func disableSimpleQueue(c as Client, name as string) {
+export func disableSimpleQueue(c as Client, name as string) as null {
     disable($c, QUEUE_SIMPLE_PATH, requiredId($c, QUEUE_SIMPLE_PATH, $name, "simple queue"));
 }
 
@@ -317,7 +321,7 @@ export def struct TreeQueue {
  * @param c {Client} an open client
  * @return {list of TreeQueue} all nodes
  */
-export func treeQueues(c as Client) {
+export func treeQueues(c as Client) as list of TreeQueue {
     def rows as list of map of string to string init getAll($c, QUEUE_TREE_PATH);
     def out as list of TreeQueue init [];
     for (def row in $rows) {
@@ -344,7 +348,11 @@ export func treeQueues(c as Client) {
  * @example
  *   mt.addQueueTreeRoot($c, "qosup", "pppoewan", "38M");
  */
-export func addQueueTreeRoot(c as Client, name as string, parent as string, maxLimit as string) {
+export func addQueueTreeRoot(
+    c as Client,
+    name as string,
+    parent as string,
+    maxLimit as string) as string {
     ensureName($name, "queue tree node");
     def target as string init strings.trim($parent);
     if ($target != "global") {
@@ -389,7 +397,7 @@ export func addQueueTreeChild(
     packetMark as string,
     limitAt as string,
     maxLimit as string,
-    priority as int) {
+    priority as int) as string {
     ensureName($name, "queue tree node");
     ensureName($packetMark, "packet mark");
     ensureTreePriority($priority);
@@ -434,7 +442,7 @@ export func addQueueTreeChild(
  *        interface name or "global" (a parent, not a node) is refused
  * @throws {Error} kind "routeros" when no tree node has that name
  */
-export func removeTreeQueue(c as Client, name as string) {
+export func removeTreeQueue(c as Client, name as string) as null {
     def rows as list of map of string to string init getAll($c, QUEUE_TREE_PATH);
     def ids as list of string init treeQueueFamily($rows, $name);
     if (len($ids) == 0) {
@@ -452,7 +460,7 @@ export func removeTreeQueue(c as Client, name as string) {
  * @param name {string} node name
  * @throws {Error} kind "routeros" when no tree node has that name
  */
-export func enableTreeQueue(c as Client, name as string) {
+export func enableTreeQueue(c as Client, name as string) as null {
     enable($c, QUEUE_TREE_PATH, requiredId($c, QUEUE_TREE_PATH, $name, "queue tree node"));
 }
 
@@ -463,7 +471,7 @@ export func enableTreeQueue(c as Client, name as string) {
  * @param name {string} node name
  * @throws {Error} kind "routeros" when no tree node has that name
  */
-export func disableTreeQueue(c as Client, name as string) {
+export func disableTreeQueue(c as Client, name as string) as null {
     disable($c, QUEUE_TREE_PATH, requiredId($c, QUEUE_TREE_PATH, $name, "queue tree node"));
 }
 

@@ -76,7 +76,7 @@ export def struct DnsEntry {
  * @param c {Client} an open client
  * @return {DnsSettings} the resolver state
  */
-export func dnsSettings(c as Client) {
+export func dnsSettings(c as Client) as DnsSettings {
     return dnsSettingsFromRow(singleRow($c, DNS_PATH));
 }
 
@@ -89,7 +89,7 @@ export func dnsSettings(c as Client) {
  * @throws {Error} kind "routeros" on an empty list, an empty entry, or an
  *                 entry that is not an IP address (DNS names are rejected)
  */
-export func setDnsServers(c as Client, servers as string) {
+export func setDnsServers(c as Client, servers as string) as null {
     apiRun($c, DNS_PATH + "/set", {"servers": normalizedAddressList($servers)});
 }
 
@@ -104,7 +104,7 @@ export func setDnsServers(c as Client, servers as string) {
  * @param c {Client}   an open client
  * @param allow {bool} true to answer client queries
  */
-export func allowRemoteDnsRequests(c as Client, allow as bool) {
+export func allowRemoteDnsRequests(c as Client, allow as bool) as null {
     apiRun($c, DNS_PATH + "/set", {"allow-remote-requests": boolWord($allow)});
 }
 
@@ -114,7 +114,7 @@ export func allowRemoteDnsRequests(c as Client, allow as bool) {
  * @param c {Client} an open client
  * @return {list of DnsEntry} all static entries
  */
-export func dnsStaticEntries(c as Client) {
+export func dnsStaticEntries(c as Client) as list of DnsEntry {
     def rows as list of map of string to string init getAll($c, DNS_STATIC_PATH);
     def out as list of DnsEntry init [];
     for (def row in $rows) {
@@ -136,7 +136,7 @@ export func dnsStaticEntries(c as Client) {
  * @return {string} the RouterOS id of the new entry
  * @throws {Error} kind "routeros" on an empty or spaced name or a malformed address
  */
-export func addDnsEntry(c as Client, name as string, address as string) {
+export func addDnsEntry(c as Client, name as string, address as string) as string {
     ensureName($name, "DNS entry");
     def target as string init strings.trim($address);
     ensureIpAddress($target);
@@ -153,7 +153,7 @@ export func addDnsEntry(c as Client, name as string, address as string) {
  * @throws {Error} kind "routeros" on an empty or spaced name, or when no
  *                 entry has that name
  */
-export func removeDnsEntry(c as Client, name as string) {
+export func removeDnsEntry(c as Client, name as string) as int {
     ensureName($name, "DNS entry");
     def ids as list of string init [];
     for (def row in apiPrintSelect($c, DNS_STATIC_PATH, [".id", "name"], ["?name=" + $name])) {
@@ -177,7 +177,7 @@ export func removeDnsEntry(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of DnsCacheEntry} all cached records
  */
-export func dnsCache(c as Client) {
+export func dnsCache(c as Client) as list of DnsCacheEntry {
     def rows as list of map of string to string init getAll($c, DNS_CACHE_PATH);
     def out as list of DnsCacheEntry init [];
     for (def row in $rows) {
@@ -198,7 +198,7 @@ export func dnsCache(c as Client) {
  * @return {list of DnsCacheEntry} the matching records, possibly empty
  * @throws {Error} kind "routeros" on an empty or spaced name
  */
-export func dnsCacheFor(c as Client, name as string) {
+export func dnsCacheFor(c as Client, name as string) as list of DnsCacheEntry {
     ensureName($name, "DNS");
     def rows as list of map of string to string init cacheRowsFromRouter($c, $name);
     def hits as list of map of string to string init cacheRowsForName($rows, $name);
@@ -221,7 +221,7 @@ export func dnsCacheFor(c as Client, name as string) {
  *   def addrs as list of string init mt.resolvedAddresses($c, "example.org");
  *   for (def a in $addrs) { io.printf("cached: %s\n", $a); }
  */
-export func resolvedAddresses(c as Client, name as string) {
+export func resolvedAddresses(c as Client, name as string) as list of string {
     ensureName($name, "DNS");
     def rows as list of map of string to string init cacheRowsFromRouter($c, $name);
     return addressesFromCacheRows($rows, $name);
@@ -235,7 +235,7 @@ export func resolvedAddresses(c as Client, name as string) {
  *
  * @param c {Client} an open client
  */
-export func flushDnsCache(c as Client) {
+export func flushDnsCache(c as Client) as null {
     def none as map of string to string init {};
     apiRun($c, DNS_CACHE_PATH + "/flush", $none);
 }
@@ -374,7 +374,7 @@ export def struct DnsAdlist {
  * @param c {Client} an open client
  * @return {list of DnsAdlist} all adlists
  */
-export func dnsAdlists(c as Client) {
+export func dnsAdlists(c as Client) as list of DnsAdlist {
     def rows as list of map of string to string init getAll($c, DNS_ADLIST_PATH);
     def out as list of DnsAdlist init [];
     for (def row in $rows) {
@@ -399,7 +399,7 @@ export func dnsAdlists(c as Client) {
  *   mt.allowRemoteDnsRequests($c, true);
  *   mt.addAdlist($c, "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts");
  */
-export func addAdlist(c as Client, url as string) {
+export func addAdlist(c as Client, url as string) as string {
     def target as string init strings.trim($url);
     if (not strings.startsWith($target, "http://") and not strings.startsWith($target, "https://")) {
         raiseError("the adlist URL must be an http(s) URL");
@@ -423,7 +423,7 @@ export func addAdlist(c as Client, url as string) {
  * @param url {string} blocklist URL, as added
  * @throws {Error} kind "routeros" on an empty URL or when no adlist has it
  */
-export func removeAdlist(c as Client, url as string) {
+export func removeAdlist(c as Client, url as string) as null {
     def target as string init strings.trim($url);
     if ($target == "") {
         raiseError("the adlist URL must not be empty");

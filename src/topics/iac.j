@@ -128,7 +128,7 @@ def struct ApplyRun {
  * @example
  *   def bridges as mt.Menu init mt.menu(mt.BRIDGE_PATH, "name");
  */
-export func menu(path as string, key as string) {
+export func menu(path as string, key as string) as Menu {
     return Menu{path: apiPath($path), key: menuKey($key), ordered: false, single: false};
 }
 
@@ -143,7 +143,7 @@ export func menu(path as string, key as string) {
  * @return {Menu} the menu
  * @throws {Error} kind "routeros" on an empty path or key
  */
-export func orderedMenu(path as string, key as string) {
+export func orderedMenu(path as string, key as string) as Menu {
     return Menu{path: apiPath($path), key: menuKey($key), ordered: true, single: false};
 }
 
@@ -156,7 +156,7 @@ export func orderedMenu(path as string, key as string) {
  * @return {Menu} the menu
  * @throws {Error} kind "routeros" on an empty path
  */
-export func singleMenu(path as string) {
+export func singleMenu(path as string) as Menu {
     return Menu{path: apiPath($path), key: "", ordered: false, single: true};
 }
 
@@ -171,7 +171,7 @@ export func singleMenu(path as string) {
  * @example
  *   mt.setSettings($c, mt.DNS_PATH, {"servers": "1.1.1.1"});
  */
-export func setSettings(c as Client, path as string, attrs as map of string to string) {
+export func setSettings(c as Client, path as string, attrs as map of string to string) as null {
     def p as string init apiPath($path);
     if (len($attrs) == 0) {
         raiseError("setSettings needs at least one property");
@@ -210,7 +210,7 @@ export func setSettings(c as Client, path as string, attrs as map of string to s
  *   ]);
  *   io.print(mt.formatPlan($p));
  */
-export func plan(c as Client, owner as string, desired as list of Desired) {
+export func plan(c as Client, owner as string, desired as list of Desired) as Plan {
     ensureOwner($owner);
     def paths as list of string init [];
     def prepared as list of Desired init [];
@@ -286,7 +286,7 @@ export func plan(c as Client, owner as string, desired as list of Desired) {
  * @throws {Error} kind "routeros" for a plan with conflicts (nothing is
  *                 sent); otherwise the failing step's error, after the undo
  */
-export func apply(c as Client, p as Plan) {
+export func apply(c as Client, p as Plan) as list of Change {
     def result as Applied init runPlan($c, $p, true);
     return $result.done;
 }
@@ -299,7 +299,7 @@ export func apply(c as Client, p as Plan) {
  * @return {Applied} what was applied, undone and left in place
  * @throws {Error} kind "routeros" for a plan with conflicts (nothing is sent)
  */
-export func applyReport(c as Client, p as Plan) {
+export func applyReport(c as Client, p as Plan) as Applied {
     return runPlan($c, $p, false);
 }
 
@@ -312,7 +312,7 @@ export func applyReport(c as Client, p as Plan) {
  * @param p {Plan} a plan
  * @return {string} the lines, each ending in "\n"; "" for an empty plan
  */
-export func formatPlan(p as Plan) {
+export func formatPlan(p as Plan) as string {
     def out as string init "";
     for (def conflict in $p.conflicts) {
         $out = $out + "! " + $conflict + "\n";

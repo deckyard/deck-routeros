@@ -66,7 +66,7 @@ export def struct WifiRegistration {
  * @param c {Client} an open client
  * @return {list of WifiInterface} all modern WiFi interfaces
  */
-export func wifiInterfaces(c as Client) {
+export func wifiInterfaces(c as Client) as list of WifiInterface {
     def out as list of WifiInterface init [];
     def rows as list of map of string to string init optionalMenuRows($c, WIFI_PATH);
     for (def row in $rows) {
@@ -91,7 +91,11 @@ export func wifiInterfaces(c as Client) {
  * @example
  *   mt.setupWifi($c, "wifi1", "My Home WiFi", "correct horse battery");
  */
-export func setupWifi(c as Client, interfaceName as string, ssid as string, password as string) {
+export func setupWifi(
+    c as Client,
+    interfaceName as string,
+    ssid as string,
+    password as string) as null {
     ensureSsid($ssid);
     ensureWifiPassword($password);
     set(
@@ -117,7 +121,7 @@ export func setupWifi(c as Client, interfaceName as string, ssid as string, pass
  * @param password {string} new passphrase, 8-63 characters
  * @throws {Error} kind "routeros" on a bad passphrase or unknown interface
  */
-export func setWifiPassphrase(c as Client, interfaceName as string, password as string) {
+export func setWifiPassphrase(c as Client, interfaceName as string, password as string) as null {
     ensureWifiPassword($password);
     set(
         $c,
@@ -142,7 +146,7 @@ export func addVirtualWifi(
     masterInterface as string,
     name as string,
     ssid as string,
-    password as string) {
+    password as string) as string {
     ensureName($name, "WiFi interface");
     ensureSsid($ssid);
     ensureWifiPassword($password);
@@ -168,7 +172,7 @@ export func addVirtualWifi(
  * @param name {string} virtual AP interface name
  * @throws {Error} kind "routeros" on an unknown interface or a physical radio
  */
-export func removeVirtualWifi(c as Client, name as string) {
+export func removeVirtualWifi(c as Client, name as string) as null {
     def row as map of string to string init findByName($c, WIFI_PATH, $name);
     if (len($row) == 0) {
         raiseError("the WiFi interface \"" + $name + "\" was not found on the router");
@@ -188,7 +192,7 @@ export func removeVirtualWifi(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of WifiRegistration} one entry per connected device
  */
-export func wifiRegistrations(c as Client) {
+export func wifiRegistrations(c as Client) as list of WifiRegistration {
     def out as list of WifiRegistration init [];
     def rows as list of map of string to string init optionalMenuRows($c, WIFI_REGISTRATION_PATH);
     for (def row in $rows) {

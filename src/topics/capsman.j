@@ -63,7 +63,7 @@ export def struct ManagedAp {
  * @param c {Client} an open client
  * @return {CapsmanStatus} the controller state, version 0 when neither exists
  */
-export func capsmanStatus(c as Client) {
+export func capsmanStatus(c as Client) as CapsmanStatus {
     def v2 as map of string to string init tryFirstRow($c, WIFI_CAPSMAN_PATH);
     if (len($v2) > 0) {
         return CapsmanStatus{
@@ -95,7 +95,7 @@ export func capsmanStatus(c as Client) {
  * @param c {Client} an open client
  * @throws {Error} kind "routeros" when the router has no CAPsMAN menu
  */
-export func enableCapsman(c as Client) {
+export func enableCapsman(c as Client) as null {
     if (len(tryFirstRow($c, WIFI_CAPSMAN_PATH)) > 0) {
         apiRun($c, WIFI_CAPSMAN_PATH + "/set", {"enabled": "yes"});
         return;
@@ -113,7 +113,7 @@ export func enableCapsman(c as Client) {
  * @param c {Client} an open client
  * @throws {Error} kind "routeros" when the router has no CAPsMAN menu
  */
-export func disableCapsman(c as Client) {
+export func disableCapsman(c as Client) as null {
     if (len(tryFirstRow($c, WIFI_CAPSMAN_PATH)) > 0) {
         apiRun($c, WIFI_CAPSMAN_PATH + "/set", {"enabled": "no"});
         return;
@@ -131,7 +131,7 @@ export func disableCapsman(c as Client) {
  * @param c {Client} an open client
  * @return {list of ManagedAp} the registered APs, empty when none or no CAPsMAN
  */
-export func managedAps(c as Client) {
+export func managedAps(c as Client) as list of ManagedAp {
     def out as list of ManagedAp init [];
     def rows as list of map of string to string init tryGetAll($c, WIFI_REMOTE_CAP_PATH);
     if (len($rows) == 0) {

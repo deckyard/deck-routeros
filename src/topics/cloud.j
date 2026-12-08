@@ -30,7 +30,7 @@ export def struct CloudStatus {
  * @param c {Client} an open client
  * @return {CloudStatus} the current state
  */
-export func cloudStatus(c as Client) {
+export func cloudStatus(c as Client) as CloudStatus {
     return cloudFromRow(singleRow($c, CLOUD_PATH));
 }
 
@@ -46,7 +46,7 @@ export func cloudStatus(c as Client) {
  * @throws {Error} kind "mikrotik" when the router cannot reach the
  *         cloud servers
  */
-export func enableCloudDns(c as Client) {
+export func enableCloudDns(c as Client) as null {
     apiRun($c, CLOUD_PATH + "/set", {"ddns-enabled": "yes"});
     def none as map of string to string init {};
     apiRun($c, CLOUD_PATH + "/force-update", $none);
@@ -57,7 +57,7 @@ export func enableCloudDns(c as Client) {
  *
  * @param c {Client} an open client
  */
-export func disableCloudDns(c as Client) {
+export func disableCloudDns(c as Client) as null {
     apiRun($c, CLOUD_PATH + "/set", {"ddns-enabled": "no"});
 }
 
@@ -68,7 +68,7 @@ export func disableCloudDns(c as Client) {
  * @return {string} the name, e.g. "1234567890ab.sn.mynetname.net"
  * @throws {Error} kind "routeros" when no name is assigned yet
  */
-export func routerDnsName(c as Client) {
+export func routerDnsName(c as Client) as string {
     def status as CloudStatus init cloudStatus($c);
     if ($status.dnsName == "") {
         raiseError("no cloud DNS name assigned yet - enableCloudDns and give it a minute");

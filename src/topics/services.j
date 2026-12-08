@@ -53,7 +53,7 @@ export def struct Service {
  * @param c {Client} an open client
  * @return {list of Service} all services
  */
-export func services(c as Client) {
+export func services(c as Client) as list of Service {
     def rows as list of map of string to string init getAll($c, SERVICE_PATH);
     def out as list of Service init [];
     for (def row in $rows) {
@@ -71,7 +71,7 @@ export func services(c as Client) {
  * @return {Service} the service
  * @throws {Error} kind "routeros" on an unknown service name
  */
-export func serviceByName(c as Client, name as string) {
+export func serviceByName(c as Client, name as string) as Service {
     ensureServiceName($name);
     def row as map of string to string init findByName($c, SERVICE_PATH, $name);
     if (len($row) == 0) {
@@ -87,7 +87,7 @@ export func serviceByName(c as Client, name as string) {
  * @param name {string} the service name
  * @throws {Error} kind "routeros" on an unknown service name
  */
-export func enableService(c as Client, name as string) {
+export func enableService(c as Client, name as string) as null {
     ensureServiceName($name);
     enable($c, SERVICE_PATH, requiredId($c, SERVICE_PATH, $name, "service"));
 }
@@ -103,7 +103,7 @@ export func enableService(c as Client, name as string) {
  * @param name {string} the service name
  * @throws {Error} kind "routeros" on an unknown service name
  */
-export func disableService(c as Client, name as string) {
+export func disableService(c as Client, name as string) as null {
     ensureServiceName($name);
     disable($c, SERVICE_PATH, requiredId($c, SERVICE_PATH, $name, "service"));
 }
@@ -121,7 +121,7 @@ export func disableService(c as Client, name as string) {
  * @throws {Error} kind "routeros" on an unknown service, a bad port,
  *                 or a port another service already uses
  */
-export func setServicePort(c as Client, name as string, port as int) {
+export func setServicePort(c as Client, name as string, port as int) as null {
     ensureServiceName($name);
     ensurePort($port);
     def rows as list of map of string to string init getAll($c, SERVICE_PATH);
@@ -153,7 +153,7 @@ export func setServicePort(c as Client, name as string, port as int) {
  *   mt.restrictService($c, "winbox", "10.0.9.0/24");
  *   mt.restrictService($c, "ssh", "10.0.9.0/24");
  */
-export func restrictService(c as Client, name as string, addresses as string) {
+export func restrictService(c as Client, name as string, addresses as string) as null {
     ensureServiceName($name);
     def allowed as string init "";
     if (strings.trim($addresses) != "") {
@@ -174,7 +174,7 @@ export func restrictService(c as Client, name as string, addresses as string) {
  * @return {int} how many services were switched off (already-disabled
  *               ones are skipped)
  */
-export func disableInsecureServices(c as Client) {
+export func disableInsecureServices(c as Client) as int {
     def rows as list of map of string to string init getAll($c, SERVICE_PATH);
     def count as int init 0;
     for (def row in $rows) {

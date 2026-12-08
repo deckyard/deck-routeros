@@ -35,7 +35,7 @@ export def struct Script {
  * @param c {Client} an open client
  * @return {list of Script} every script
  */
-export func scripts(c as Client) {
+export func scripts(c as Client) as list of Script {
     def rows as list of map of string to string init getAll($c, SCRIPT_PATH);
     def out as list of Script init [];
     for (def row in $rows) {
@@ -52,7 +52,7 @@ export func scripts(c as Client) {
  * @return {Script} the script
  * @throws {Error} kind "routeros" when no script has that name
  */
-export func scriptByName(c as Client, name as string) {
+export func scriptByName(c as Client, name as string) as Script {
     def row as map of string to string init findByName($c, SCRIPT_PATH, $name);
     if (len($row) == 0) {
         raiseError("the script \"" + $name + "\" was not found on the router");
@@ -79,7 +79,7 @@ export func scriptByName(c as Client, name as string) {
  *       "/system backup save name=nightly; /tool e-mail send to=noc@example.org subject=backup file=nightly.backup");
  *   mt.runScript($c, "backup-and-mail");
  */
-export func addScript(c as Client, name as string, source as string, comment as string) {
+export func addScript(c as Client, name as string, source as string, comment as string) as string {
     ensureName($name, "script");
     if (strings.trim($source) == "") {
         raiseError("the script source must not be empty");
@@ -102,7 +102,7 @@ export func addScript(c as Client, name as string, source as string, comment as 
  * @param source {string} new RouterOS script source
  * @throws {Error} kind "routeros" on an empty source or an unknown script
  */
-export func updateScript(c as Client, name as string, source as string) {
+export func updateScript(c as Client, name as string, source as string) as null {
     if (strings.trim($source) == "") {
         raiseError("the script source must not be empty");
     }
@@ -121,7 +121,7 @@ export func updateScript(c as Client, name as string, source as string) {
  * @throws {Error} kind "routeros" when no script has that name,
  *         kind "mikrotik" when the script itself errors
  */
-export func runScript(c as Client, name as string) {
+export func runScript(c as Client, name as string) as string {
     return apiRun($c, SCRIPT_PATH + "/run", {".id": requiredId($c, SCRIPT_PATH, $name, "script")});
 }
 
@@ -135,7 +135,7 @@ export func runScript(c as Client, name as string) {
  * @param name {string} script name
  * @throws {Error} kind "routeros" when no script has that name
  */
-export func removeScript(c as Client, name as string) {
+export func removeScript(c as Client, name as string) as null {
     remove($c, SCRIPT_PATH, requiredId($c, SCRIPT_PATH, $name, "script"));
 }
 

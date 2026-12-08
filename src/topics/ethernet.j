@@ -99,7 +99,7 @@ export def struct LinkStatus {
  * @param c {Client} an open client
  * @return {list of EthernetPort} all physical ports
  */
-export func ethernetPorts(c as Client) {
+export func ethernetPorts(c as Client) as list of EthernetPort {
     def rows as list of map of string to string init getAll($c, ETHERNET_PATH);
     def out as list of EthernetPort init [];
     for (def row in $rows) {
@@ -116,7 +116,7 @@ export func ethernetPorts(c as Client) {
  * @return {EthernetPort} the port
  * @throws {Error} kind "routeros" when no ethernet port has that name
  */
-export func ethernetPortByName(c as Client, name as string) {
+export func ethernetPortByName(c as Client, name as string) as EthernetPort {
     def row as map of string to string init findByName($c, ETHERNET_PATH, $name);
     if (len($row) == 0) {
         raiseError("the ethernet port \"" + $name + "\" was not found on the router");
@@ -140,7 +140,7 @@ export func ethernetPortByName(c as Client, name as string) {
  *       io.printf("ether1 came up at only %s\n", $ls.rate);
  *   }
  */
-export func linkStatus(c as Client, name as string) {
+export func linkStatus(c as Client, name as string) as LinkStatus {
     requiredId($c, ETHERNET_PATH, $name, "ethernet port");
     def rows as list of map of string to string init apiTalk(
         $c,
@@ -174,7 +174,11 @@ export func linkStatus(c as Client, name as string) {
  * @throws {Error} kind "routeros" on an unknown port or speed, half duplex
  *                 above 1G, or a link mode whose duplex disagrees
  */
-export func forceEthernetLink(c as Client, name as string, speed as string, fullDuplex as bool) {
+export func forceEthernetLink(
+    c as Client,
+    name as string,
+    speed as string,
+    fullDuplex as bool) as null {
     def mode as string init ethernetLinkMode($speed, $fullDuplex);
     def id as string init requiredId($c, ETHERNET_PATH, $name, "ethernet port");
     try {
@@ -245,7 +249,7 @@ func ethernetLinkMode(speed as string, fullDuplex as bool) {
  * @param name {string} the ethernet port
  * @throws {Error} kind "routeros" when no ethernet port has that name
  */
-export func autoNegotiateEthernet(c as Client, name as string) {
+export func autoNegotiateEthernet(c as Client, name as string) as null {
     set(
         $c,
         ETHERNET_PATH,
@@ -265,7 +269,7 @@ export func autoNegotiateEthernet(c as Client, name as string) {
  * @throws {Error} kind "routeros" on an unknown port or an MTU outside
  *                 68-65535, kind "mikrotik" when the hardware refuses
  */
-export func setEthernetMtu(c as Client, name as string, mtu as int) {
+export func setEthernetMtu(c as Client, name as string, mtu as int) as null {
     ensureMtu($mtu);
     set(
         $c,
@@ -290,7 +294,7 @@ export func setEthernetMtu(c as Client, name as string, mtu as int) {
  *   mt.setPoe($c, "ether5", "off");      # camera hung?
  *   mt.setPoe($c, "ether5", "auto-on");  # power-cycle done
  */
-export func setPoe(c as Client, name as string, mode as string) {
+export func setPoe(c as Client, name as string, mode as string) as null {
     ensurePoeMode($mode);
     def row as map of string to string init findByName($c, ETHERNET_PATH, $name);
     if (len($row) == 0) {

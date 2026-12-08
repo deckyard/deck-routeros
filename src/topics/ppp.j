@@ -83,7 +83,7 @@ export def struct PppSession {
  * @param c {Client} an open client
  * @return {list of PppUser} all logins
  */
-export func vpnUsers(c as Client) {
+export func vpnUsers(c as Client) as list of PppUser {
     def rows as list of map of string to string init getAll($c, PPP_SECRET_PATH);
     def out as list of PppUser init [];
     for (def row in $rows) {
@@ -118,7 +118,7 @@ export func addVpnUser(
     name as string,
     password as string,
     service as string,
-    comment as string) {
+    comment as string) as string {
     ensureName($name, "VPN user");
     if (strings.trim($password) == "") {
         raiseError("the VPN user password must not be empty");
@@ -145,7 +145,7 @@ export func addVpnUser(
  * @param name {string} login name
  * @throws {Error} kind "routeros" when no such login exists
  */
-export func removeVpnUser(c as Client, name as string) {
+export func removeVpnUser(c as Client, name as string) as null {
     remove($c, PPP_SECRET_PATH, requiredId($c, PPP_SECRET_PATH, $name, "VPN user"));
 }
 
@@ -156,7 +156,7 @@ export func removeVpnUser(c as Client, name as string) {
  * @param name {string} login name
  * @throws {Error} kind "routeros" when no such login exists
  */
-export func enableVpnUser(c as Client, name as string) {
+export func enableVpnUser(c as Client, name as string) as null {
     enable($c, PPP_SECRET_PATH, requiredId($c, PPP_SECRET_PATH, $name, "VPN user"));
 }
 
@@ -167,7 +167,7 @@ export func enableVpnUser(c as Client, name as string) {
  * @param name {string} login name
  * @throws {Error} kind "routeros" when no such login exists
  */
-export func disableVpnUser(c as Client, name as string) {
+export func disableVpnUser(c as Client, name as string) as null {
     disable($c, PPP_SECRET_PATH, requiredId($c, PPP_SECRET_PATH, $name, "VPN user"));
 }
 
@@ -177,7 +177,7 @@ export func disableVpnUser(c as Client, name as string) {
  * @param c {Client} an open client
  * @return {list of PppProfile} all profiles
  */
-export func pppProfiles(c as Client) {
+export func pppProfiles(c as Client) as list of PppProfile {
     def rows as list of map of string to string init getAll($c, PPP_PROFILE_PATH);
     def out as list of PppProfile init [];
     for (def row in $rows) {
@@ -192,7 +192,7 @@ export func pppProfiles(c as Client) {
  * @param c {Client} an open client
  * @return {list of PppSession} the active sessions, all server types
  */
-export func pppActive(c as Client) {
+export func pppActive(c as Client) as list of PppSession {
     def rows as list of map of string to string init getAll($c, PPP_ACTIVE_PATH);
     def out as list of PppSession init [];
     for (def row in $rows) {
@@ -209,7 +209,7 @@ export func pppActive(c as Client) {
  * @throws {Error} kind "routeros" on an empty or spaced name, or when that
  *                 login has no active session
  */
-export func kickPppUser(c as Client, name as string) {
+export func kickPppUser(c as Client, name as string) as null {
     ensureName($name, "PPP login");
     def rows as list of map of string to string init apiPrintSelect(
         $c,
@@ -384,7 +384,7 @@ export def struct PppoeClient {
  * @param c {Client} an open client
  * @return {list of PppoeClient} all PPPoE clients with their session state
  */
-export func pppoeClients(c as Client) {
+export func pppoeClients(c as Client) as list of PppoeClient {
     def rows as list of map of string to string init getAll($c, PPPOE_CLIENT_PATH);
     def out as list of PppoeClient init [];
     for (def row in $rows) {
@@ -422,7 +422,7 @@ export func setupPppoe(
     name as string,
     interfaceName as string,
     user as string,
-    password as string) {
+    password as string) as string {
     ensureName($name, "PPPoE client");
     ensureName($user, "PPPoE user");
     if (strings.trim($password) == "") {
@@ -458,7 +458,7 @@ export func setupPppoe(
  *   def dsl as mt.PppoeClient init mt.pppoeStatus($c, "pppoewan");
  *   if (not $dsl.running) { io.printf("dial-in is down\n"); }
  */
-export func pppoeStatus(c as Client, name as string) {
+export func pppoeStatus(c as Client, name as string) as PppoeClient {
     def row as map of string to string init findByName($c, PPPOE_CLIENT_PATH, $name);
     if (len($row) == 0) {
         raiseError("no PPPoE client named \"" + $name + "\" was found - set one up with setupPppoe");
@@ -478,7 +478,11 @@ export func pppoeStatus(c as Client, name as string) {
  * @throws {Error} kind "routeros" on an empty or spaced user, an empty
  *                 password, or an unknown client
  */
-export func setPppoeCredentials(c as Client, name as string, user as string, password as string) {
+export func setPppoeCredentials(
+    c as Client,
+    name as string,
+    user as string,
+    password as string) as null {
     ensureName($user, "PPPoE user");
     if (strings.trim($password) == "") {
         raiseError("the PPPoE password must not be empty - it comes from your ISP");
@@ -497,7 +501,7 @@ export func setPppoeCredentials(c as Client, name as string, user as string, pas
  * @param name {string} PPPoE interface name
  * @throws {Error} kind "routeros" when no PPPoE client has that name
  */
-export func removePppoeClient(c as Client, name as string) {
+export func removePppoeClient(c as Client, name as string) as null {
     remove($c, PPPOE_CLIENT_PATH, requiredId($c, PPPOE_CLIENT_PATH, $name, "PPPoE client"));
 }
 
@@ -508,7 +512,7 @@ export func removePppoeClient(c as Client, name as string) {
  * @param name {string} PPPoE interface name
  * @throws {Error} kind "routeros" when no PPPoE client has that name
  */
-export func enablePppoeClient(c as Client, name as string) {
+export func enablePppoeClient(c as Client, name as string) as null {
     enable($c, PPPOE_CLIENT_PATH, requiredId($c, PPPOE_CLIENT_PATH, $name, "PPPoE client"));
 }
 
@@ -519,7 +523,7 @@ export func enablePppoeClient(c as Client, name as string) {
  * @param name {string} PPPoE interface name
  * @throws {Error} kind "routeros" when no PPPoE client has that name
  */
-export func disablePppoeClient(c as Client, name as string) {
+export func disablePppoeClient(c as Client, name as string) as null {
     disable($c, PPPOE_CLIENT_PATH, requiredId($c, PPPOE_CLIENT_PATH, $name, "PPPoE client"));
 }
 
@@ -568,7 +572,7 @@ export def struct PppoeServer {
  * @param c {Client} an open client
  * @return {list of PppoeServer} all PPPoE server services
  */
-export func pppoeServers(c as Client) {
+export func pppoeServers(c as Client) as list of PppoeServer {
     def rows as list of map of string to string init getAll($c, PPPOE_SERVER_PATH);
     def out as list of PppoeServer init [];
     for (def row in $rows) {
@@ -595,7 +599,7 @@ export func pppoeServers(c as Client) {
  *   mt.addPppoeServer($c, "office", "ether2");
  *   mt.addVpnUser($c, "branch", "a password", "pppoe", "downstream router");
  */
-export func addPppoeServer(c as Client, serviceName as string, interfaceName as string) {
+export func addPppoeServer(c as Client, serviceName as string, interfaceName as string) as string {
     ensureName($serviceName, "PPPoE service");
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     def rows as list of map of string to string init getAll($c, PPPOE_SERVER_PATH);
@@ -618,7 +622,7 @@ export func addPppoeServer(c as Client, serviceName as string, interfaceName as 
  * @param serviceName {string} service name
  * @throws {Error} kind "routeros" when no such service exists
  */
-export func removePppoeServer(c as Client, serviceName as string) {
+export func removePppoeServer(c as Client, serviceName as string) as null {
     def rows as list of map of string to string init getAll($c, PPPOE_SERVER_PATH);
     def row as map of string to string init findRowByField($rows, "service-name", $serviceName);
     if (len($row) == 0) {

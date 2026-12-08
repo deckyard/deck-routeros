@@ -62,7 +62,7 @@ export def struct SmsMessage {
  *   def s as mt.SmsSettings init mt.smsSettings($c);
  *   if ($s.receiveEnabled) { io.printf("storing SMS on %s\n", $s.port); }
  */
-export func smsSettings(c as Client) {
+export func smsSettings(c as Client) as SmsSettings {
     return smsSettingsFromRow(singleRow($c, SMS_PATH));
 }
 
@@ -78,7 +78,7 @@ export func smsSettings(c as Client) {
  * @example
  *   mt.enableSmsReceive($c, "lte1");
  */
-export func enableSmsReceive(c as Client, port as string) {
+export func enableSmsReceive(c as Client, port as string) as null {
     ensureName($port, "SMS port");
     apiRun($c, SMS_PATH + "/set", {"receive-enabled": "yes", "port": strings.trim($port)});
 }
@@ -90,7 +90,7 @@ export func enableSmsReceive(c as Client, port as string) {
  * @example
  *   mt.disableSmsReceive($c);
  */
-export func disableSmsReceive(c as Client) {
+export func disableSmsReceive(c as Client) as null {
     apiRun($c, SMS_PATH + "/set", {"receive-enabled": "no"});
 }
 
@@ -108,7 +108,7 @@ export func disableSmsReceive(c as Client) {
  * @example
  *   mt.restrictSms($c, "+441632960123", 50);
  */
-export func restrictSms(c as Client, allowedNumber as string, keepMaxSms as int) {
+export func restrictSms(c as Client, allowedNumber as string, keepMaxSms as int) as null {
     if ($keepMaxSms < 1 or $keepMaxSms > 100) {
         raiseError("the kept-message count must be between 1 and 100");
     }
@@ -137,7 +137,7 @@ export func restrictSms(c as Client, allowedNumber as string, keepMaxSms as int)
  * @example
  *   mt.sendSms($c, "lte1", "+441632960123", "gw1: uplink down");
  */
-export func sendSms(c as Client, port as string, phoneNumber as string, message as string) {
+export func sendSms(c as Client, port as string, phoneNumber as string, message as string) as null {
     ensureName($port, "SMS port");
     def number as string init strings.trim($phoneNumber);
     ensurePhoneNumber($number);
@@ -158,7 +158,7 @@ export func sendSms(c as Client, port as string, phoneNumber as string, message 
  * @example
  *   for (def m in mt.smsInbox($c)) { io.printf("%s: %s\n", $m.phone, $m.message); }
  */
-export func smsInbox(c as Client) {
+export func smsInbox(c as Client) as list of SmsMessage {
     def rows as list of map of string to string init getAll($c, SMS_INBOX_PATH);
     def out as list of SmsMessage init [];
     for (def row in $rows) {
@@ -174,7 +174,7 @@ export func smsInbox(c as Client) {
  * @param id {string} message id from `SmsMessage.id`
  * @throws {Error} kind "routeros" on an empty id
  */
-export func removeSmsMessage(c as Client, id as string) {
+export func removeSmsMessage(c as Client, id as string) as null {
     remove($c, SMS_INBOX_PATH, $id);
 }
 
@@ -186,7 +186,7 @@ export func removeSmsMessage(c as Client, id as string) {
  * @example
  *   io.printf("cleared %d messages\n", mt.clearSmsInbox($c));
  */
-export func clearSmsInbox(c as Client) {
+export func clearSmsInbox(c as Client) as int {
     def ids as list of string init [];
     for (def row in apiPrintSelect($c, SMS_INBOX_PATH, [".id"], [])) {
         $ids[] = rowValue($row, ".id");

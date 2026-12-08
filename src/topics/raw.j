@@ -44,7 +44,7 @@ export def struct RawRule {
  * @param c {Client} an open client
  * @return {list of RawRule} all raw rules
  */
-export func rawRules(c as Client) {
+export func rawRules(c as Client) as list of RawRule {
     def rows as list of map of string to string init getAll($c, RAW_PATH);
     def out as list of RawRule init [];
     for (def row in $rows) {
@@ -77,7 +77,7 @@ export func rawRules(c as Client) {
  *   $r = mt.withComment($r, "drop bogons from WAN");
  *   mt.addRawRule($c, $r);
  */
-export func addRawRule(c as Client, rule as FirewallRule) {
+export func addRawRule(c as Client, rule as FirewallRule) as string {
     return add($c, RAW_PATH, ruleAttrs($rule));
 }
 
@@ -93,7 +93,7 @@ export func addRawRule(c as Client, rule as FirewallRule) {
  * @example
  *   mt.dropRawAddressList($c, "bogons", "drop bogons early");
  */
-export func dropRawAddressList(c as Client, listName as string, comment as string) {
+export func dropRawAddressList(c as Client, listName as string, comment as string) as string {
     def r as FirewallRule init firewallRule(CHAIN_PREROUTING, ACTION_DROP);
     $r = withSrcAddressList($r, $listName);
     $r = withComment($r, $comment);
@@ -107,7 +107,7 @@ export func dropRawAddressList(c as Client, listName as string, comment as strin
  * @param id {string} rule id
  * @throws {Error} kind "routeros" on an empty id
  */
-export func removeRawRule(c as Client, id as string) {
+export func removeRawRule(c as Client, id as string) as null {
     remove($c, RAW_PATH, $id);
 }
 
@@ -118,7 +118,7 @@ export func removeRawRule(c as Client, id as string) {
  * @param comment {string} the rule's comment
  * @throws {Error} kind "routeros" when no raw rule carries that comment
  */
-export func removeRawRuleByComment(c as Client, comment as string) {
+export func removeRawRuleByComment(c as Client, comment as string) as null {
     remove($c, RAW_PATH, rawIdByComment($c, $comment));
 }
 
@@ -133,7 +133,7 @@ export func removeRawRuleByComment(c as Client, comment as string) {
  * @param beforeId {string} rule to land above, "" for the bottom
  * @throws {Error} kind "routeros" on an empty id or a self-move
  */
-export func moveRawRule(c as Client, id as string, beforeId as string) {
+export func moveRawRule(c as Client, id as string, beforeId as string) as null {
     moveRule($c, RAW_PATH, $id, $beforeId);
 }
 
@@ -146,7 +146,7 @@ export func moveRawRule(c as Client, id as string, beforeId as string) {
  *        the bottom
  * @throws {Error} kind "routeros" when either comment matches no rule
  */
-export func moveRawRuleByComment(c as Client, comment as string, beforeComment as string) {
+export func moveRawRuleByComment(c as Client, comment as string, beforeComment as string) as null {
     def target as string init rawIdByComment($c, $comment);
     def dest as string init "";
     if (strings.trim($beforeComment) != "") {

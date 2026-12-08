@@ -82,7 +82,7 @@ export def struct WireguardPeer {
  * @param c {Client} an open client
  * @return {list of WireguardInterface} all WireGuard interfaces
  */
-export func wireguardInterfaces(c as Client) {
+export func wireguardInterfaces(c as Client) as list of WireguardInterface {
     def out as list of WireguardInterface init [];
     def rows as list of map of string to string init optionalMenuRows($c, WIREGUARD_PATH);
     for (def row in $rows) {
@@ -105,7 +105,7 @@ export func wireguardInterfaces(c as Client) {
  * @throws {Error} kind "routeros" on an empty or spaced name, or a port
  *                 outside 1-65535
  */
-export func addWireguard(c as Client, name as string, listenPort as int) {
+export func addWireguard(c as Client, name as string, listenPort as int) as string {
     ensureName($name, "WireGuard interface");
     ensurePort($listenPort);
     def existing as string init idByName($c, WIREGUARD_PATH, $name);
@@ -126,7 +126,7 @@ export func addWireguard(c as Client, name as string, listenPort as int) {
  * @return {string} the base64 public key
  * @throws {Error} kind "routeros" when no such interface exists
  */
-export func wireguardPublicKey(c as Client, name as string) {
+export func wireguardPublicKey(c as Client, name as string) as string {
     def row as map of string to string init findByName($c, WIREGUARD_PATH, $name);
     if (len($row) == 0) {
         raiseError("no WireGuard interface named \"" + $name +
@@ -163,7 +163,7 @@ export func setupWireguardServer(
     c as Client,
     name as string,
     listenPort as int,
-    address as string) {
+    address as string) as string {
     ensureCidr($address);
     def cidr as string init strings.trim($address);
     if (strings.contains($cidr, ":")) {
@@ -198,7 +198,7 @@ export func setupWireguardServer(
  * @param c {Client} an open client
  * @return {list of WireguardPeer} peers of all WireGuard interfaces
  */
-export func wireguardPeers(c as Client) {
+export func wireguardPeers(c as Client) as list of WireguardPeer {
     def out as list of WireguardPeer init [];
     def rows as list of map of string to string init optionalMenuRows($c, WIREGUARD_PEER_PATH);
     for (def row in $rows) {
@@ -231,7 +231,7 @@ export func addWireguardPeer(
     interfaceName as string,
     publicKey as string,
     allowedAddress as string,
-    comment as string) {
+    comment as string) as string {
     requiredId($c, WIREGUARD_PATH, $interfaceName, "WireGuard interface");
     ensureWireguardKey($publicKey);
     def allowed as string init normalizedAllowedAddress($allowedAddress);
@@ -278,7 +278,7 @@ export func connectWireguard(
     endpointHost as string,
     endpointPort as int,
     allowedAddress as string,
-    comment as string) {
+    comment as string) as string {
     requiredId($c, WIREGUARD_PATH, $interfaceName, "WireGuard interface");
     ensureWireguardKey($publicKey);
     def host as string init strings.trim($endpointHost);
@@ -307,7 +307,7 @@ export func connectWireguard(
  * @throws {Error} kind "routeros" on an empty comment or when no peer
  *                 carries it
  */
-export func removeWireguardPeerByComment(c as Client, comment as string) {
+export func removeWireguardPeerByComment(c as Client, comment as string) as null {
     remove(
         $c,
         WIREGUARD_PEER_PATH,
@@ -325,7 +325,7 @@ export func removeWireguardPeerByComment(c as Client, comment as string) {
  * @param name {string} WireGuard interface name
  * @throws {Error} kind "routeros" when no such interface exists
  */
-export func removeWireguard(c as Client, name as string) {
+export func removeWireguard(c as Client, name as string) as null {
     def id as string init requiredId($c, WIREGUARD_PATH, $name, "WireGuard interface");
     def addrRows as list of map of string to string init apiPrintSelect(
         $c,
@@ -361,7 +361,7 @@ export func removeWireguard(c as Client, name as string) {
  * @param name {string} WireGuard interface name
  * @throws {Error} kind "routeros" when no such interface exists
  */
-export func enableWireguard(c as Client, name as string) {
+export func enableWireguard(c as Client, name as string) as null {
     enable($c, WIREGUARD_PATH, requiredId($c, WIREGUARD_PATH, $name, "WireGuard interface"));
 }
 
@@ -372,7 +372,7 @@ export func enableWireguard(c as Client, name as string) {
  * @param name {string} WireGuard interface name
  * @throws {Error} kind "routeros" when no such interface exists
  */
-export func disableWireguard(c as Client, name as string) {
+export func disableWireguard(c as Client, name as string) as null {
     disable($c, WIREGUARD_PATH, requiredId($c, WIREGUARD_PATH, $name, "WireGuard interface"));
 }
 

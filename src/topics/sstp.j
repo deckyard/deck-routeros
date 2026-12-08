@@ -53,7 +53,7 @@ export def struct SstpClient {
  * @param c {Client} an open client
  * @return {SstpServer} the server state
  */
-export func sstpServerStatus(c as Client) {
+export func sstpServerStatus(c as Client) as SstpServer {
     return sstpServerFromRow(singleRow($c, SSTP_SERVER_PATH));
 }
 
@@ -75,7 +75,7 @@ export func sstpServerStatus(c as Client) {
  *   mt.enableSstpServer($c, "router-le-cert", 443);
  *   mt.addVpnUser($c, "bob", "his password", "sstp", "remote worker");
  */
-export func enableSstpServer(c as Client, certificate as string, port as int) {
+export func enableSstpServer(c as Client, certificate as string, port as int) as null {
     ensurePort($port);
     requiredId($c, CERTIFICATE_PATH, $certificate, "certificate");
     apiRun(
@@ -90,7 +90,7 @@ export func enableSstpServer(c as Client, certificate as string, port as int) {
  *
  * @param c {Client} an open client
  */
-export func disableSstpServer(c as Client) {
+export func disableSstpServer(c as Client) as null {
     apiRun($c, SSTP_SERVER_PATH + "/set", {"enabled": "no"});
     removeInputAcceptsByPrefix($c, "sstp: server");
 }
@@ -101,7 +101,7 @@ export func disableSstpServer(c as Client) {
  * @param c {Client} an open client
  * @return {list of SstpClient} all SSTP clients
  */
-export func sstpClients(c as Client) {
+export func sstpClients(c as Client) as list of SstpClient {
     def rows as list of map of string to string init getAll($c, SSTP_CLIENT_PATH);
     def out as list of SstpClient init [];
     for (def row in $rows) {
@@ -134,7 +134,7 @@ export func addSstpClient(
     name as string,
     serverAddress as string,
     user as string,
-    password as string) {
+    password as string) as string {
     return addSstpClientWith($c, $name, $serverAddress, $user, $password, true);
 }
 
@@ -163,7 +163,7 @@ export func addSstpClientWith(
     serverAddress as string,
     user as string,
     password as string,
-    verifyServerCertificate as bool) {
+    verifyServerCertificate as bool) as string {
     return vpnClientAdd(
         $c,
         SSTP_CLIENT_PATH,
@@ -182,7 +182,7 @@ export func addSstpClientWith(
  * @param name {string} client interface name
  * @throws {Error} kind "routeros" when no such client exists
  */
-export func removeSstpClient(c as Client, name as string) {
+export func removeSstpClient(c as Client, name as string) as null {
     remove($c, SSTP_CLIENT_PATH, requiredId($c, SSTP_CLIENT_PATH, $name, "SSTP client"));
 }
 

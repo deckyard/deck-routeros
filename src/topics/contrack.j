@@ -52,7 +52,7 @@ export def struct Connection {
  * @param c {Client} an open client
  * @return {ConntrackSettings} settings and current fill
  */
-export func conntrackSettings(c as Client) {
+export func conntrackSettings(c as Client) as ConntrackSettings {
     return conntrackFromRow(singleRow($c, CONNTRACK_SETTINGS_PATH));
 }
 
@@ -80,7 +80,7 @@ def const CONNECTION_PROPS as list of string init [
  * @param c {Client} an open client
  * @return {list of Connection} every tracked connection
  */
-export func connections(c as Client) {
+export func connections(c as Client) as list of Connection {
     def rows as list of map of string to string init apiPrintSelect(
         $c,
         CONNECTION_PATH,
@@ -106,7 +106,7 @@ export func connections(c as Client) {
  * @return {list of Connection} the matching connections
  * @throws {Error} kind "routeros" on a malformed or IPv6 address
  */
-export func connectionsFor(c as Client, address as string) {
+export func connectionsFor(c as Client, address as string) as list of Connection {
     def host as string init strings.trim($address);
     ensureIpv4Address($host, "connection host");
     def rows as list of map of string to string init apiPrintSelect(
@@ -138,7 +138,7 @@ export func connectionsFor(c as Client, address as string) {
  * @return {int} number of connections removed
  * @throws {Error} kind "routeros" on a malformed or IPv6 address
  */
-export func dropConnectionsFor(c as Client, address as string) {
+export func dropConnectionsFor(c as Client, address as string) as int {
     def host as string init strings.trim($address);
     ensureIpv4Address($host, "connection host");
     def rows as list of map of string to string init apiPrintSelect(

@@ -52,7 +52,7 @@ export def struct NtpStatus {
  * @param c {Client} an open client
  * @return {Clock} the clock state
  */
-export func clock(c as Client) {
+export func clock(c as Client) as Clock {
     return clockFromRow(singleRow($c, CLOCK_PATH));
 }
 
@@ -64,7 +64,7 @@ export func clock(c as Client) {
  * @throws {Error} kind "routeros" on an empty or spaced name,
  *                 kind "mikrotik" when the router does not know the zone
  */
-export func setTimezone(c as Client, timezone as string) {
+export func setTimezone(c as Client, timezone as string) as null {
     def tz as string init strings.trim($timezone);
     ensureName($tz, "timezone");
     apiRun($c, CLOCK_PATH + "/set", {"time-zone-name": $tz, "time-zone-autodetect": "no"});
@@ -85,7 +85,7 @@ export func setTimezone(c as Client, timezone as string) {
  *   mt.useNtp($c, "pool.ntp.org");
  *   mt.setTimezone($c, "Europe/Berlin");
  */
-export func useNtp(c as Client, servers as string) {
+export func useNtp(c as Client, servers as string) as null {
     def serverList as string init normalizedNtpServers($servers);
     apiRun($c, NTP_CLIENT_PATH + "/set", {"enabled": "yes", "servers": $serverList});
 }
@@ -95,7 +95,7 @@ export func useNtp(c as Client, servers as string) {
  *
  * @param c {Client} an open client
  */
-export func disableNtp(c as Client) {
+export func disableNtp(c as Client) as null {
     apiRun($c, NTP_CLIENT_PATH + "/set", {"enabled": "no"});
 }
 
@@ -105,7 +105,7 @@ export func disableNtp(c as Client) {
  * @param c {Client} an open client
  * @return {NtpStatus} the NTP state
  */
-export func ntpStatus(c as Client) {
+export func ntpStatus(c as Client) as NtpStatus {
     return ntpFromRow(singleRow($c, NTP_CLIENT_PATH));
 }
 

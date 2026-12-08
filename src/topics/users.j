@@ -81,7 +81,7 @@ export def struct UserSession {
  * @param c {Client} an open client
  * @return {list of User} all accounts
  */
-export func users(c as Client) {
+export func users(c as Client) as list of User {
     def rows as list of map of string to string init getAll($c, USER_PATH);
     def out as list of User init [];
     for (def row in $rows) {
@@ -96,7 +96,7 @@ export func users(c as Client) {
  * @param c {Client} an open client
  * @return {list of UserGroup} built-in and custom groups
  */
-export func userGroups(c as Client) {
+export func userGroups(c as Client) as list of UserGroup {
     def rows as list of map of string to string init getAll($c, USER_GROUP_PATH);
     def out as list of UserGroup init [];
     for (def row in $rows) {
@@ -111,7 +111,7 @@ export func userGroups(c as Client) {
  * @param c {Client} an open client
  * @return {list of UserSession} the active sessions (yours included)
  */
-export func activeUsers(c as Client) {
+export func activeUsers(c as Client) as list of UserSession {
     def rows as list of map of string to string init getAll($c, USER_ACTIVE_PATH);
     def out as list of UserSession init [];
     for (def row in $rows) {
@@ -139,7 +139,7 @@ export func activeUsers(c as Client) {
  * @example
  *   mt.addUser($c, "monitoring", "a long random password", mt.GROUP_READ);
  */
-export func addUser(c as Client, name as string, password as string, group as string) {
+export func addUser(c as Client, name as string, password as string, group as string) as string {
     ensureName($name, "user");
     ensureUserPassword($password);
     requiredId($c, USER_GROUP_PATH, $group, "user group");
@@ -161,7 +161,7 @@ export func addUser(c as Client, name as string, password as string, group as st
  * @param password {string} the new password
  * @throws {Error} kind "routeros" on an empty password or unknown user
  */
-export func setUserPassword(c as Client, name as string, password as string) {
+export func setUserPassword(c as Client, name as string, password as string) as null {
     ensureUserPassword($password);
     set($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"), {"password": $password});
 }
@@ -178,7 +178,7 @@ export func setUserPassword(c as Client, name as string, password as string) {
  * @throws {Error} kind "routeros" on an unknown user or group, or on
  *                 your own account
  */
-export func setUserGroup(c as Client, name as string, group as string) {
+export func setUserGroup(c as Client, name as string, group as string) as null {
     ensureNotSelf($c.user, $name, "change the group of");
     requiredId($c, USER_GROUP_PATH, $group, "user group");
     set($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"), {"group": $group});
@@ -197,7 +197,7 @@ export func setUserGroup(c as Client, name as string, group as string) {
  *                           comma-separated (e.g. "10.0.9.0/24"); "" = anywhere
  * @throws {Error} kind "routeros" on a malformed address or unknown user
  */
-export func restrictUser(c as Client, name as string, addresses as string) {
+export func restrictUser(c as Client, name as string, addresses as string) as null {
     def allowed as string init "";
     if (strings.trim($addresses) != "") {
         $allowed = normalizedUserAddress($addresses);
@@ -214,7 +214,7 @@ export func restrictUser(c as Client, name as string, addresses as string) {
  * @param name {string} the account to delete
  * @throws {Error} kind "routeros" on an unknown user or your own account
  */
-export func removeUser(c as Client, name as string) {
+export func removeUser(c as Client, name as string) as null {
     ensureNotSelf($c.user, $name, "remove");
     remove($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"));
 }
@@ -226,7 +226,7 @@ export func removeUser(c as Client, name as string) {
  * @param name {string} the account
  * @throws {Error} kind "routeros" when no user has that name
  */
-export func enableUser(c as Client, name as string) {
+export func enableUser(c as Client, name as string) as null {
     enable($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"));
 }
 
@@ -239,7 +239,7 @@ export func enableUser(c as Client, name as string) {
  * @param name {string} the account
  * @throws {Error} kind "routeros" on an unknown user or your own account
  */
-export func disableUser(c as Client, name as string) {
+export func disableUser(c as Client, name as string) as null {
     ensureNotSelf($c.user, $name, "disable");
     disable($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"));
 }
