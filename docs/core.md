@@ -67,7 +67,7 @@ def c as mt.Client init mt.connectWith("192.168.88.1", 8728, "admin", "secret", 
 The last argument, `allowInsecureAuth`, is passed on to the `mikrotik`
 options of the same name. Without it (`false`), `connectWith` with `tls`
 false throws `Error{kind: "routeros"}` before dialling, and so does
-`connect`, the plain-TCP shortcut of earlier releases. Prefer turning
+`connect`, the plain-TCP shortcut. Prefer turning
 api-ssl on once and connecting with `connectTLS`.
 
 ## Generic verbs
@@ -136,15 +136,17 @@ MT_VERBOSE=1 jennifer run provision.j
 ```
 
 Logging covers every command the deck sends, reads included: all topics
-go through the same four transport functions.
+go through the same five transport functions.
 
 Credentials print as `<redacted>`. Redacted keys: `password`, `secret`,
-`passphrase`, `pin`, `contents` (file contents, such as the private key
-`importCertificatePem` moves), keys ending in `-password`, `-secret`,
-`-passphrase`, `.passphrase` or `-key` (`private-key`, `preshared-key`,
-`tcp-md5-key`, ...), and keys containing `pre-shared-key`. Two keys are
-secret under one menu only: `value` under `/container/envs` (passwords
-handed to an image) and `name` under `/snmp/community` (the community
+`passphrase`, `pin`, `cak` (MACsec), `http-header-field` (an
+`Authorization` header), `contents` (file contents, such as the private key
+`importCertificatePem` moves), keys starting with `static-key-` (WEP), keys
+ending in `-password`, `-secret`, `-passphrase`, `.passphrase` or `-key`
+(`private-key`, `preshared-key`, `tcp-md5-key`, ...), and keys containing
+`pre-shared-key` or `preshared-key`. Three keys are secret under one menu
+only: `value` under `/container/envs` (passwords handed to an image), `key`
+under `/system/ntp/key`, and `name` under `/snmp/community` (the community
 string). `public-key`, `key-usage`, a container env's `key`, `passive` and
 `passthrough` are not redacted. A query word comparing a secret property
 (`?name=` under `/snmp/community`) prints its value as `<redacted>` too.

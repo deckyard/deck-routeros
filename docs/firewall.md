@@ -103,7 +103,7 @@ for (def fr in $rules) {
 - A drop rule on `input` that matches your management connection
   disconnects you. Add accept rules such as `allowService` before broad
   drops.
-- icmp has no ports; a port match needs tcp or udp.
+- icmp has no ports; a port match needs tcp, udp, udp-lite, dccp or sctp.
 - `drop` leaves the sender waiting for a timeout; `reject` answers it.
   On internet-facing rules `drop` reveals less.
 - Custom chains work (`firewallRule("mychain", ...)`), but

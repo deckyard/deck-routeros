@@ -116,7 +116,7 @@ Out of scope:
   reset, unreachable, no DNS answer, a failed TLS handshake). A deadline is
   kind `"timeout"`, a connection closed under a command `"closed"`, and a
   `Client` that was never connected fails with `"closed"`.
-- `"limit"` (jennifer 0.27.0 and later): a reply over one of `mikrotik`'s
+- `"limit"`: a reply over one of `mikrotik`'s
   caps.
 
 The deck passes the `mikrotik` and transport errors on unchanged; it wraps
@@ -139,7 +139,7 @@ nothing.
   router and removes both temporary files also when the import fails.
 - TLS is the way in: `connectTLS` dials api-ssl and verifies the router's
   certificate against the host's roots; `connectTLSWithCA` and
-  `connectWithCA` pass a PEM through to `mikrotik.withCA` (in 0.26.0), which
+  `connectWithCA` pass a PEM through to `mikrotik.withCA`, which
   verifies against it instead, for self-signed and private-CA routers.
   `generateSelfSigned` sets the subject alternative name from the common
   name, because Go's TLS ignores the common name. The plain `api` service (8728) sends the login in the clear
@@ -147,16 +147,16 @@ nothing.
   command after it, so the deck logs in over it only on an explicit
   `allowInsecureAuth` (`connectWith`'s last argument), the name and meaning
   of the `mikrotik` option it is passed on to. Without it, `connect` and
-  `connectWith` refuse with kind `"routeros"` before dialling, on every
-  interpreter: the deck checks itself rather than relying on `mikrotik`,
-  whose own refusal (kind `"mikrotik"`) exists only from jennifer 0.27.0.
+  `connectWith` refuse with kind `"routeros"` before dialling: the deck
+  checks itself rather than relying on `mikrotik`'s own refusal (kind
+  `"mikrotik"`).
   Home-lab routers often run only `api`, hence the opt-in rather than no
   plain TCP at all.
 - Rules the deck appends (service and VPN accept rules) land at the bottom
   of the input chain; on a firewall that drops early they need moving above
   the drop. The guides say so.
-- Read deadlines and reply limits are the `mikrotik` client's. From
-  jennifer 0.27.0 a reply over its caps (4096 words in a sentence, 262144
+- Read deadlines and reply limits are the `mikrotik` client's. A reply over
+  its caps (4096 words in a sentence, 262144
   words or 64 MiB in a reply) throws the generic kind `"limit"`; the
   connection is then half-read and the client should be closed. The deck's
   own lookups filter on the router; `addressLists` and the connection
@@ -174,7 +174,7 @@ nothing.
   `.proplist`), traps or drops chosen commands and records every sentence,
   so a test asserts what was sent; in its stateful mode `add`, `set`,
   `remove` and `move` change its rows, so a plan, apply and second plan run
-  end to end. About 780 tests in one overlay per
+  end to end. About 820 tests in one overlay per
   topic, run together through `src/routeros_test.j`.
 - `tools/check-extra.sh` checks every `mt.` call in the guides, the README
   and the examples against the code (existence and arity), since the shared
@@ -183,7 +183,7 @@ nothing.
   are read-only, with mutating calls commented out.
 
 Not covered: the deck has no automated test against a router or a
-recorded RouterOS session, and 262 exports (mostly verbs whose only
+recorded RouterOS session, and 229 exports (mostly verbs whose only
 offline-testable path is validation) are not called from any overlay;
 `tools/.coverage-todo` lists them and only shrinks.
 
@@ -206,7 +206,6 @@ offline-testable path is validation) are not called from any overlay;
 - The bundled `ipnet` module.
 - `net.NetError` and the `"net"` kind for transport failures (`jennifer`'s
   M28.65, transport errors have their own kind).
-- The 0.26 certificate API the certificates topic uses.
 - Floor `>=0.29.0`, the floor of `@deckyard/mikrotik` 0.6.0, the release
-  with the session and deadline fixes. The UTF-8 codecs of `encoding.encode` /
-  `decode` and `strings.replicate` arrived in 0.27.0.
+  with the session and deadline fixes; it also covers the UTF-8 codecs of
+  `encoding.encode` / `decode` and `strings.replicate`.

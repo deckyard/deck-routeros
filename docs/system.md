@@ -52,11 +52,13 @@ does no version comparison beyond equality.
 ## Commands that drop the connection
 
 `installUpdates`, `reboot` and `shutdown` succeed by killing the
-connection. A router refusal (`!trap`, e.g. the user lacks the `reboot`
-policy) is re-thrown as `Error{kind: "mikrotik"}`; any other error from
-the dropped connection is swallowed. The `Client` is unusable afterwards;
-reconnect with `mt.connect`. `shutdown` needs someone on site to power the
-router back on.
+connection: the router closing it (kind `"closed"`), a `!fatal` announcing
+the close, or a `net.NetError` once the command was sent all count as done.
+Every other failure is re-thrown: a refusal (`!trap`, e.g. the user lacks the
+`reboot` policy) as `mikrotik.MikrotikError`, a network error before the
+command was sent, a timeout, a cap. The `Client` is unusable afterwards;
+reconnect with `mt.connectTLS` (or `mt.connectTLSWithCA`). `shutdown` needs
+someone on site to power the router back on.
 
 ## Device mode
 
