@@ -110,7 +110,8 @@ export func addSecureGreTunnel(
     remoteAddress as string,
     ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
-        raiseError("the IPsec secret must not be empty - it is the only thing protecting the tunnel");
+        raiseError("the IPsec secret must not be empty - it is the only thing protecting the " +
+            "tunnel");
     }
     return greAdd($c, $name, $remoteAddress, $ipsecSecret);
 }

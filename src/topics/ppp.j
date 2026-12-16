@@ -461,7 +461,8 @@ export func setupPppoe(
 export func pppoeStatus(c as Client, name as string) as PppoeClient {
     def row as map of string to string init findByName($c, PPPOE_CLIENT_PATH, $name);
     if (len($row) == 0) {
-        raiseError("no PPPoE client named \"" + $name + "\" was found - set one up with setupPppoe");
+        raiseError("no PPPoE client named \"" + $name + "\" was found - set one up with " +
+            "setupPppoe");
     }
     return pppoeFromRow($row);
 }

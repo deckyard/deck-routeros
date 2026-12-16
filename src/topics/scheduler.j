@@ -213,7 +213,8 @@ func ensureClockTime(value as string) {
  */
 func ensureSchedulerInterval(value as string) {
     if ($value == "") {
-        raiseError("the interval must not be empty - write it like \"10m\", \"1d\", or \"00:30:00\"");
+        raiseError("the interval must not be empty - write it like \"10m\", \"1d\", or " +
+            "\"00:30:00\"");
     }
     if (strings.contains($value, ":")) {
         ensureClockTime($value);
@@ -252,7 +253,8 @@ func ensureSchedulerInterval(value as string) {
  */
 func ensureScriptSource(source as string) {
     if (strings.trim($source) == "") {
-        raiseError("the script source must not be empty - RouterOS script lines or the name of a /system/script");
+        raiseError("the script source must not be empty - RouterOS script lines or the name of a " +
+            "/system/script");
     }
 }
 

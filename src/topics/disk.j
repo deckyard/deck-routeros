@@ -174,7 +174,8 @@ func requiredDiskId(c as Client, name as string) {
     def row as map of string to string init diskRowByName($c, $name);
     if (len($row) == 0) {
         raiseError("the disk \"" + $name +
-            "\" was not found on the router (neither its name nor its slot matched - `disks(c)` lists what is attached)");
+            "\" was not found on the router (neither its name nor its slot matched - `disks(c)` " +
+            "lists what is attached)");
     }
     return rowValue($row, ".id");
 }

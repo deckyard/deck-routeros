@@ -11,7 +11,8 @@ export def const WIREGUARD_PATH as string init "/interface/wireguard";
 /** RouterOS API path of the WireGuard peer list. */
 export def const WIREGUARD_PEER_PATH as string init "/interface/wireguard/peers";
 
-def const KEY_CHARS as string init "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+def const KEY_CHARS as string init "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
+    "0123456789+/=";
 
 /**
  * One WireGuard interface: the local end of one or more tunnels.

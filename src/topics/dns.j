@@ -401,7 +401,8 @@ export func dnsAdlists(c as Client) as list of DnsAdlist {
  */
 export func addAdlist(c as Client, url as string) as string {
     def target as string init strings.trim($url);
-    if (not strings.startsWith($target, "http://") and not strings.startsWith($target, "https://")) {
+    if (not strings.startsWith($target, "http://") and
+        not strings.startsWith($target, "https://")) {
         raiseError("the adlist URL must be an http(s) URL");
     }
     ensureHost($target);

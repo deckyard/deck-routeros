@@ -125,7 +125,8 @@ export func addSecureEoipTunnel(
     tunnelId as int,
     ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
-        raiseError("the IPsec secret must not be empty - it is the only thing protecting the tunnel");
+        raiseError("the IPsec secret must not be empty - it is the only thing protecting the " +
+            "tunnel");
     }
     return eoipAdd($c, $name, $remoteAddress, $tunnelId, $ipsecSecret);
 }
@@ -235,7 +236,8 @@ func ensureTunnelId(tunnelId as int) {
  */
 func findEoipRow(rows as list of map of string to string, remote as string, tunnelId as int) {
     for (def row in $rows) {
-        if (rowValue($row, "remote-address") == $remote and rowInt($row, "tunnel-id") == $tunnelId) {
+        if (rowValue($row, "remote-address") == $remote and
+            rowInt($row, "tunnel-id") == $tunnelId) {
             return $row;
         }
     }

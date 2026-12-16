@@ -342,7 +342,8 @@ func testEnsureInputAcceptEnablesDisabledRule() {
     def c as Client init fakeClient($f);
     ensureInputAccept($c, "wireguard: wg0", {"protocol": "udp", "dst-port": "13231"});
     def log as list of string init fakeLog($c, $f);
-    testing.assertTrue(strings.contains(fakeSentence($log, FIREWALL_PATH + "/set"), "=disabled=no"));
+    testing.assertTrue(
+        strings.contains(fakeSentence($log, FIREWALL_PATH + "/set"), "=disabled=no"));
 }
 
 func failRuleIcmpWithPort() {

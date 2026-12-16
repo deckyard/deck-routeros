@@ -35,7 +35,8 @@ for (def row in $rows) {
 io.printf("ether1 id: %s\n", mt.idByName($c, "/interface", "ether1"));
 
 # create/change/delete anything via the verbs (not run here):
-#   def id as string init mt.add($c, "/ip/address", {"address": "10.0.0.1/24", "interface": "ether2"});
+#   def id as string init mt.add($c, "/ip/address",
+#       {"address": "10.0.0.1/24", "interface": "ether2"});
 #   mt.set($c, "/ip/address", $id, {"comment": "test"});
 #   mt.remove($c, "/ip/address", $id);
 

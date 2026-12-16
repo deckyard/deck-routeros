@@ -76,7 +76,8 @@ export func scriptByName(c as Client, name as string) as Script {
  *         name that is already taken (use `updateScript`)
  * @example
  *   mt.addScript($c, "backup-and-mail",
- *       "/system backup save name=nightly; /tool e-mail send to=noc@example.org subject=backup file=nightly.backup");
+ *       "/system backup save name=nightly; " +
+ *       "/tool e-mail send to=noc@example.org subject=backup file=nightly.backup");
  *   mt.runScript($c, "backup-and-mail");
  */
 export func addScript(c as Client, name as string, source as string, comment as string) as string {

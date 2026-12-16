@@ -289,10 +289,12 @@ export func addContainerMount(
     dst as string) as string {
     ensureName($listName, "mount list");
     if (strings.trim($src) == "") {
-        raiseError("the mount source must not be empty (a path on the router, e.g. \"usb1/pihole/etc\")");
+        raiseError("the mount source must not be empty (a path on the router, e.g. " +
+            "\"usb1/pihole/etc\")");
     }
     if (strings.trim($dst) == "") {
-        raiseError("the mount destination must not be empty (a path inside the container, e.g. \"/etc/pihole\")");
+        raiseError("the mount destination must not be empty (a path inside the container, e.g. " +
+            "\"/etc/pihole\")");
     }
     return add(
         $c,

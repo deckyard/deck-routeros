@@ -77,7 +77,8 @@ export func saveBackup(c as Client, name as string) as null {
 export func saveBackupWith(c as Client, name as string, password as string) as null {
     ensureName($name, "backup");
     if (strings.trim($password) == "") {
-        raiseError("the backup password must not be empty - use saveBackup for an unencrypted backup");
+        raiseError("the backup password must not be empty - use saveBackup for an unencrypted " +
+            "backup");
     }
     apiRun($c, "/system/backup/save", {"name": $name, "password": $password});
     ensureBackupExists($c, $name);

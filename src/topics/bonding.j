@@ -348,7 +348,8 @@ func ensureSlavesFree(c as Client, membersCsv as string, ownBond as string) {
         }
         def owner as string init bondUsingSlave($rows, $part);
         if ($owner != "" and $owner != $ownBond) {
-            raiseError("the interface \"" + $part + "\" already serves the bond \"" + $owner + "\"");
+            raiseError("the interface \"" + $part + "\" already serves the bond \"" +
+                $owner + "\"");
         }
     }
 }

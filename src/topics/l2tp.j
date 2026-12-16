@@ -139,7 +139,8 @@ export func addL2tpClient(
     password as string,
     ipsecSecret as string) as string {
     if (strings.trim($ipsecSecret) == "") {
-        raiseError("the L2TP IPsec secret must not be empty; addL2tpClientPlain dials without IPsec");
+        raiseError("the L2TP IPsec secret must not be empty; addL2tpClientPlain dials without " +
+            "IPsec");
     }
     return vpnClientAdd(
         $c,

@@ -167,7 +167,8 @@ func testFailoverBondTrimsPrimary() {
     def log as list of string init fakeLog($c, $f);
     testing.assertTrue(fakeSaw(
         $log,
-        "/interface/bonding/add =name=bonduplink =slaves=ether1,ether2 =mode=active-backup =primary=ether1"));
+        "/interface/bonding/add =name=bonduplink =slaves=ether1,ether2 =mode=active-backup " +
+            "=primary=ether1"));
 }
 
 # Only the bond's members are looked up in /interface.

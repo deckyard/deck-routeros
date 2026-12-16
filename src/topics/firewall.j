@@ -695,7 +695,8 @@ func ruleAttrs(rule as FirewallRule) {
     ensureName($rule.chain, "chain");
     ensureAction($rule.action);
     if (($rule.srcPort != "" or $rule.dstPort != "") and $rule.protocol == "") {
-        raiseError("a port match needs a protocol - call withProtocol(rule, \"tcp\") or \"udp\" first");
+        raiseError("a port match needs a protocol - call withProtocol(rule, \"tcp\") or \"udp\" " +
+            "first");
     }
     # Fields set on the struct directly skip the with* checks: repeat them.
     if ($rule.protocol != "") {

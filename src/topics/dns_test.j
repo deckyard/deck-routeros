@@ -197,7 +197,8 @@ func testDnsCacheForFiltersOnTheRouter() {
     def got as list of string init resolvedAddresses($c, "Example.ORG");
     def log as list of string init fakeLog($c, $f);
     testing.assertEqual(len($got), 1);
-    testing.assertTrue(fakeSaw($log, "/ip/dns/cache/print ?name=Example.ORG ?name=example.org ?#|"));
+    testing.assertTrue(
+        fakeSaw($log, "/ip/dns/cache/print ?name=Example.ORG ?name=example.org ?#|"));
 }
 
 # Both the A and the AAAA entry of a name go.

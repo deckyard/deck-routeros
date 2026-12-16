@@ -115,7 +115,8 @@ export func generateSelfSigned(
     }
     ensureName(strings.trim($commonName), "common");
     if (strings.contains($commonName, ",")) {
-        raiseError("the common name must not contain \",\" - it would add another subject alternative name");
+        raiseError("the common name must not contain \",\" - it would add another subject " +
+            "alternative name");
     }
     if ($days < 1 or $days > 7300) {
         raiseError("the validity must be between 1 and 7300 days");

@@ -164,7 +164,8 @@ export func setupIpsecTunnel(
     def remote as string init strings.trim($peerAddress);
     ensureHost($remote);
     if (strings.trim($psk) == "") {
-        raiseError("the pre-shared key must not be empty - it is the tunnel's entire authentication");
+        raiseError("the pre-shared key must not be empty - it is the tunnel's entire " +
+            "authentication");
     }
     ensureCidr($localSubnet);
     ensureCidr($remoteSubnet);

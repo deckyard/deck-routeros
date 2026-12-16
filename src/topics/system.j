@@ -521,6 +521,7 @@ func ensureDeviceMode(mode as string) {
     if ($mode != DEVICE_MODE_HOME and $mode != DEVICE_MODE_ADVANCED and
         $mode != DEVICE_MODE_ENTERPRISE) {
         raiseError("\"" + $mode +
-            "\" is not a device mode - use DEVICE_MODE_HOME, DEVICE_MODE_ADVANCED, or DEVICE_MODE_ENTERPRISE");
+            "\" is not a device mode - use DEVICE_MODE_HOME, DEVICE_MODE_ADVANCED, or " +
+            "DEVICE_MODE_ENTERPRISE");
     }
 }
