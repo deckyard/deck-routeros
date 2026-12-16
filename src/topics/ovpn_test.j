@@ -84,8 +84,8 @@ func testAddOvpnClientWithOptOut() {
     testing.assertTrue(strings.contains($added, "=verify-server-certificate=no"));
 }
 
-# Re-enabling on another port kept the input rule on the old port
-# (the rule was found by comment and left alone).
+# Re-enabling on another port moves the input rule, found by its comment,
+# to the new port.
 func testEnableOvpnServerMovesFirewallPort() {
     def f as Fake init fakeStart(fakeWithRows(
         fakeWithRows(fakeRouter(), CERTIFICATE_PATH, [{".id": "*1", "name": "vpncert"}]),

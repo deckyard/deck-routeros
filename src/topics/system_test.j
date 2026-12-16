@@ -179,7 +179,7 @@ func failInstallUpdatesNeverConnected() {
 }
 
 # A session that never connected sent nothing: the reboot must not be
-# reported as done (every transport error was swallowed before).
+# reported as done.
 func testRebootNeverConnectedThrows() {
     testing.assertThrows("failRebootNeverConnected", "closed");
     testing.assertThrows("failInstallUpdatesNeverConnected", "closed");

@@ -149,8 +149,8 @@ func testSetupWireguardServerRejectsAddressWithoutPrefix() {
     testing.assertThrows("failSetupWireguardServerNoPrefix", "routeros");
 }
 
-# A re-run with another port left the interface and the rule on the old
-# one; the address was skipped when it existed on any other interface.
+# A re-run with another port moves the interface and the rule to it; the
+# address is added even when it exists on another interface.
 func testSetupWireguardServerMovesPortAndAddsOwnAddress() {
     def f as Fake init fakeStart(fakeWithRows(
         fakeWithRows(

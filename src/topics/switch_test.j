@@ -41,8 +41,8 @@ func testSwitchHostFromSparseRow() {
 
 # Verbs: reads that fall back to an empty list
 
-# A never-connected client used to read as "no switch chip": the readers
-# swallowed every error. Only a router !trap (missing menu) is empty now.
+# A never-connected client is an error, not "no switch chip": only a
+# router !trap (missing menu) reads as empty.
 func failSwitchHostsOffline() {
     switchHosts(offlineClient());
 }

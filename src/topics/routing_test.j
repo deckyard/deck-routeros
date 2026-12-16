@@ -240,7 +240,7 @@ func failRemoveRouteNotCidr() {
     removeRoute(offlineClient(), "10.20.0.0");
 }
 
-# The lookup now queries one destination, so it validates first.
+# The lookup queries one destination, so it validates first.
 func testRemoveRouteRejectsNonCidr() {
     testing.assertThrows("failRemoveRouteNotCidr", "routeros");
 }

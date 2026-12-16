@@ -81,7 +81,7 @@ func testSnmpCommunityRedactedInLog() {
     testing.assertTrue(strings.contains($a, "addresses=0.0.0.0/0,::/0"));
 }
 
-# An empty sources argument used to send addresses="".
+# An empty sources argument allows every address, never addresses="".
 func testSnmpAllowedAddresses() {
     testing.assertEqual(snmpAllowedAddresses(" "), "0.0.0.0/0,::/0");
     testing.assertEqual(snmpAllowedAddresses("10.0.9.0/24, 10.0.8.1"), "10.0.9.0/24,10.0.8.1");

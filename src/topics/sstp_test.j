@@ -90,8 +90,8 @@ func testAddSstpClientWithRejectsEmptyPassword() {
     testing.assertThrows("failAddSstpClientWithNoPassword", "routeros");
 }
 
-# Re-enabling on another port kept the input rule on the old port
-# (the rule was found by comment and left alone).
+# Re-enabling on another port moves the input rule, found by its comment,
+# to the new port.
 func testEnableSstpServerMovesFirewallPort() {
     def f as Fake init fakeStart(fakeWithRows(
         fakeWithRows(fakeRouter(), CERTIFICATE_PATH, [{".id": "*1", "name": "vpncert"}]),

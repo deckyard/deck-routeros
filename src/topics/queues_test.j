@@ -219,7 +219,7 @@ func testTreeQueueFamilyUnknownNameIsEmpty() {
     testing.assertEqual(len(treeQueueFamily($rows, "nosuch")), 0);
 }
 
-# "global" and an interface are parents, never nodes: naming one used to
+# "global" and an interface are parents, never nodes: naming one does not
 # sweep every queue hanging off it.
 func testTreeQueueFamilyGlobalIsNotANode() {
     def rows as list of map of string to string init [
