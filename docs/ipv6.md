@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # IPv6
 
 File: `src/topics/ipv6.j`. Paths: `/ipv6/settings` (`IPV6_SETTINGS_PATH`),

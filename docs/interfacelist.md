@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Interface lists
 
 File: `src/topics/interfacelist.j`. Paths: `/interface/list`

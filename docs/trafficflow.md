@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Traffic flow (NetFlow / IPFIX)
 
 File: `src/topics/trafficflow.j`. Paths: `/ip/traffic-flow`

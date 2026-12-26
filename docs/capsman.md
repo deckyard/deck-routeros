@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # CAPsMAN: central WiFi management
 
 File: `src/topics/capsman.j`. Paths: legacy `/caps-man/*`

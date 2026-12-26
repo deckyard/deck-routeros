@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Switch chip (hardware offload)
 
 File: `src/topics/switch.j`. Paths: `/interface/ethernet/switch`

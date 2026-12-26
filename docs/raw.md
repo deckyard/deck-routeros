@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Firewall raw (pre-conntrack)
 
 File: `src/topics/raw.j`. Path: `/ip/firewall/raw` (`RAW_PATH`).

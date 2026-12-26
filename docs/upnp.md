@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # UPnP
 
 File: `src/topics/upnp.j`. Paths: `/ip/upnp` (`UPNP_PATH`),

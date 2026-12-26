@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Containers
 
 File: `src/topics/container.j`. Paths: `/container` (`CONTAINER_PATH`),

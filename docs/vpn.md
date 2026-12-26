@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Remote-access VPN (L2TP, SSTP, OpenVPN, IKEv2)
 
 Files: `src/topics/ppp.j` (the shared user database), `l2tp.j`,
