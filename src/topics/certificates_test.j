@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the certificates topic.
 # Spliced into routeros_test.j via include - run with:
@@ -304,4 +304,31 @@ func failSelfSignedCommaCn() {
 
 func testSelfSignedRefusesCommaInCn() {
     testing.assertThrows("failSelfSignedCommaCn", "routeros");
+}
+
+func testGenerateSelfSignedTrimsTheCommonName() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    generateSelfSigned($c, "webcert", " router.lan ", 365);
+    def log as list of string init fakeLog($c, $f);
+    def adds as list of string init fakeSentences($log, "/certificate/add");
+    testing.assertEqual(len($adds), 1);
+    testing.assertTrue(strings.contains($adds[0], "=common-name=router.lan ="));
+}
+
+func testAssignServiceCertificateSkipsOpenConnections() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeWithRows(
+            fakeRouter(),
+            SERVICE_PATH,
+            [
+                {".id": "*A", "name": "api-ssl", "port": "8729", "dynamic": "true"},
+                {".id": "*2", "name": "api-ssl", "port": "8729"}
+            ]),
+        CERTIFICATE_PATH,
+        [{".id": "*9", "name": "webcert"}]));
+    def c as Client init fakeClient($f);
+    assignServiceCertificate($c, "api-ssl", "webcert");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual(changedServiceIds($log), ["*2"]);
 }

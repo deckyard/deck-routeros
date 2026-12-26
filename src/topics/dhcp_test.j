@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the dhcp topic.
 # Spliced into routeros_test.j via include - run with:
@@ -258,4 +258,21 @@ func testRemoveLeaseByMacFiltersOnTheRouter() {
     def log as list of string init fakeLog($c, $f);
     testing.assertTrue(fakeSaw($log, "/ip/dhcp-server/lease/print ?mac-address=AA:BB:CC:DD:EE:FF"));
     testing.assertTrue(fakeSaw($log, "/ip/dhcp-server/lease/remove =.id=*9"));
+}
+
+func testSetupWanOptions() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        INTERFACE_PATH,
+        [{".id": "*1", "name": "ether1"}]));
+    def c as Client init fakeClient($f);
+    setupWan($c, "ether1");
+    setupWan($c, "ether1", WanOptions{usePeerDns: false});
+    setupWanWith($c, "ether1", false, true);
+    def adds as list of string init fakeSentences(fakeLog($c, $f), DHCP_CLIENT_PATH + "/add");
+    testing.assertContains($adds[0], "=use-peer-dns=yes");
+    testing.assertContains($adds[0], "=add-default-route=yes");
+    testing.assertContains($adds[1], "=use-peer-dns=no");
+    testing.assertContains($adds[1], "=add-default-route=yes");
+    testing.assertEqual($adds[1], $adds[2]);
 }

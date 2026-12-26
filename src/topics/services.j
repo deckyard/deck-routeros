@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - management services (/ip/service).
 # Spliced into routeros.j via include - not a standalone module.
@@ -47,6 +47,9 @@ export def struct Service {
 /**
  * List the management services and their state.
  *
+ * RouterOS 7.19 and later list open connections and the ports of other
+ * features in the same menu, as dynamic entries; those are left out.
+ *
  * Enabled, unrestricted cleartext services (telnet, ftp, www, api) are
  * the ones to review.
  *
@@ -54,7 +57,7 @@ export def struct Service {
  * @return {list of Service} all services
  */
 export func services(c as Client) as list of Service {
-    def rows as list of map of string to string init getAll($c, SERVICE_PATH);
+    def rows as list of map of string to string init serviceRows($c);
     def out as list of Service init [];
     for (def row in $rows) {
         $out[] = serviceFromRow($row);
@@ -73,7 +76,7 @@ export func services(c as Client) as list of Service {
  */
 export func serviceByName(c as Client, name as string) as Service {
     ensureServiceName($name);
-    def row as map of string to string init findByName($c, SERVICE_PATH, $name);
+    def row as map of string to string init serviceRow($c, $name);
     if (len($row) == 0) {
         raiseError("the service \"" + $name + "\" was not found on the router");
     }
@@ -89,7 +92,7 @@ export func serviceByName(c as Client, name as string) as Service {
  */
 export func enableService(c as Client, name as string) as null {
     ensureServiceName($name);
-    enable($c, SERVICE_PATH, requiredId($c, SERVICE_PATH, $name, "service"));
+    enable($c, SERVICE_PATH, requiredServiceId($c, $name));
 }
 
 /**
@@ -105,7 +108,7 @@ export func enableService(c as Client, name as string) as null {
  */
 export func disableService(c as Client, name as string) as null {
     ensureServiceName($name);
-    disable($c, SERVICE_PATH, requiredId($c, SERVICE_PATH, $name, "service"));
+    disable($c, SERVICE_PATH, requiredServiceId($c, $name));
 }
 
 /**
@@ -124,17 +127,13 @@ export func disableService(c as Client, name as string) as null {
 export func setServicePort(c as Client, name as string, port as int) as null {
     ensureServiceName($name);
     ensurePort($port);
-    def rows as list of map of string to string init getAll($c, SERVICE_PATH);
+    def rows as list of map of string to string init serviceRows($c);
     def owner as string init serviceUsingPort($rows, $port, $name);
     if ($owner != "") {
         raiseError("port " + convert.toString($port) + " is already used by the service \"" +
             $owner + "\"");
     }
-    set(
-        $c,
-        SERVICE_PATH,
-        requiredId($c, SERVICE_PATH, $name, "service"),
-        {"port": convert.toString($port)});
+    set($c, SERVICE_PATH, requiredServiceId($c, $name), {"port": convert.toString($port)});
 }
 
 /**
@@ -159,7 +158,7 @@ export func restrictService(c as Client, name as string, addresses as string) as
     if (strings.trim($addresses) != "") {
         $allowed = normalizedUserAddress($addresses);
     }
-    set($c, SERVICE_PATH, requiredId($c, SERVICE_PATH, $name, "service"), {"address": $allowed});
+    set($c, SERVICE_PATH, requiredServiceId($c, $name), {"address": $allowed});
 }
 
 /**
@@ -175,7 +174,7 @@ export func restrictService(c as Client, name as string, addresses as string) as
  *               ones are skipped)
  */
 export func disableInsecureServices(c as Client) as int {
-    def rows as list of map of string to string init getAll($c, SERVICE_PATH);
+    def rows as list of map of string to string init serviceRows($c);
     def count as int init 0;
     for (def row in $rows) {
         def name as string init rowValue($row, "name");
@@ -220,18 +219,89 @@ func serviceUsingPort(rows as list of map of string to string, port as int, ownN
 }
 
 /**
+ * The configurable services of a print reply.
+ *
+ * RouterOS 7.19 and later add dynamic entries to the menu: listening
+ * ports and open connections. A connection carries its service's name and
+ * can come before it, and dynamic entries cannot be changed.
+ *
+ * @param rows {list of map of string to string} "/ip/service/print" rows
+ * @return {list of map of string to string} the rows that are not dynamic
+ * @internal
+ */
+func staticServiceRows(rows as list of map of string to string) {
+    def out as list of map of string to string init [];
+    for (def row in $rows) {
+        if (not rowBool($row, "dynamic")) {
+            $out[] = $row;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Read the configurable services.
+ *
+ * @param c {Client} an open client
+ * @return {list of map of string to string} their rows
+ * @internal
+ */
+func serviceRows(c as Client) {
+    return staticServiceRows(getAll($c, SERVICE_PATH));
+}
+
+/**
+ * Read one configurable service, filtered on the router.
+ *
+ * @param c {Client}    an open client
+ * @param name {string} the service name
+ * @return {map of string to string} its row, or an empty map
+ * @internal
+ */
+func serviceRow(c as Client, name as string) {
+    def rows as list of map of string to string init apiPrintWhere(
+        $c,
+        SERVICE_PATH,
+        ["?name=" + $name]);
+    return findRowByField(staticServiceRows($rows), "name", $name);
+}
+
+/**
+ * Resolve a service name to its id.
+ *
+ * @param c {Client}    an open client
+ * @param name {string} the service name
+ * @return {string} the id of the configurable service
+ * @throws {Error} kind "routeros" when the router has no such service
+ * @internal
+ */
+func requiredServiceId(c as Client, name as string) {
+    def id as string init rowValue(serviceRow($c, $name), ".id");
+    if ($id == "") {
+        raiseError("the service \"" + $name + "\" was not found on the router");
+    }
+    return $id;
+}
+
+/**
  * Fold a reply row into a Service.
+ *
+ * RouterOS 7.24 renamed `address` to `available-from`; either is read.
  *
  * @param row {map of string to string} an "/ip/service/print" row
  * @return {Service} the typed service
  * @internal
  */
 func serviceFromRow(row as map of string to string) {
+    def allowed as string init rowValue($row, "address");
+    if ($allowed == "") {
+        $allowed = rowValue($row, "available-from");
+    }
     return Service{
         id: rowValue($row, ".id"),
         name: rowValue($row, "name"),
         port: rowInt($row, "port"),
-        address: rowValue($row, "address"),
+        address: $allowed,
         certificate: rowValue($row, "certificate"),
         invalid: rowBool($row, "invalid"),
         disabled: rowBool($row, "disabled")

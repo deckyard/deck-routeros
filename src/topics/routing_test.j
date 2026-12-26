@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the routing topic.
 # Spliced into routeros_test.j via include - run with:
@@ -333,4 +333,24 @@ func testRemoveRouteSkipsOtherTables() {
     removeRoute($c, "0.0.0.0/0");
     def log as list of string init fakeLog($c, $f);
     testing.assertEqual(fakeSentence($log, ROUTE_PATH + "/remove"), ROUTE_PATH + "/remove =.id=*2");
+}
+
+func testAddRouteOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    addRoute($c, "10.20.0.0/16", "192.168.88.254", "b");
+    addRoute($c, "10.20.0.0/16", "192.168.88.254", "b", RouteOptions{distance: 10});
+    addRouteWithDistance($c, "10.20.0.0/16", "192.168.88.254", 10, "b");
+    def adds as list of string init fakeSentences(fakeLog($c, $f), ROUTE_PATH + "/add");
+    testing.assertFalse(strings.contains($adds[0], "=distance="));
+    testing.assertContains($adds[1], "=distance=10");
+    testing.assertEqual($adds[1], $adds[2]);
+}
+
+func failAddRouteDistanceTooBig() {
+    addRoute(offlineClient(), "10.20.0.0/16", "192.168.88.254", "", RouteOptions{distance: 256});
+}
+
+func testAddRouteRefusesABadDistance() {
+    testing.assertThrows("failAddRouteDistanceTooBig", "routeros");
 }

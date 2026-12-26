@@ -62,16 +62,15 @@ mt.downloadFile($c, "https://example.org/config.rsc", "config.rsc");
 
 ## E-mail
 
-Configure SMTP once; then `sendEmail` and RouterOS scripts can send
-mail. Most relays want TLS, so use `configureEmailWith` with an
-`EMAIL_TLS_*` mode; `configureEmail` leaves the router's TLS mode
-unchanged. The password is write-only and `emailSettings` never
-returns it.
+Configure SMTP once; then `sendEmail` and RouterOS scripts can send mail.
+Most relays want TLS, so pass an `EMAIL_TLS_*` mode; without one the
+router's TLS mode stays unchanged. The password is write-only and
+`emailSettings` never returns it.
 
 ```jennifer
-mt.configureEmailWith($c, "smtp.example.org", 587,
+mt.configureEmail($c, "smtp.example.org", 587,
     "[MikroTik gw1] <router@example.org>", "router", "secret",
-    mt.EMAIL_TLS_STARTTLS);
+    mt.EmailOptions{tls: mt.EMAIL_TLS_STARTTLS});
 mt.sendEmail($c, "noc@example.org", "WAN down", "the primary uplink just failed");
 
 def e as mt.EmailSettings init mt.emailSettings($c);

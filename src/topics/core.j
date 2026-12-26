@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - connection, generic verbs, shared validation and row helpers.
 # Spliced into routeros.j via include - not a standalone module.
@@ -14,15 +14,16 @@ def const DIGIT_CHARS as string init "0123456789";
 # The NTP symmetric keys, whose `key` is a secret (see isSecretFor).
 def const NTP_KEY_PATH as string init "/system/ntp/key";
 
-# The api-ssl service's default port.
+# The default ports of the api-ssl and the plain api service.
 def const API_SSL_PORT as int init 8729;
+
+def const API_PORT as int init 8728;
 
 /**
  * An open, authenticated connection to one router.
  *
- * Made by `connectTLS`, `connectTLSWithCA`, `connectWith` or
- * `connectWithCA`; passed first to every other call; closed with
- * `disconnect`.
+ * Made by `connectTLS` or `connect`; passed first to every other call;
+ * closed with `disconnect`.
  *
  * @field session {mikrotik.Session} the underlying API session
  * @field user {string} the logged-in account; the user helpers refuse to
@@ -37,86 +38,138 @@ export def struct Client {
 };
 
 /**
- * Refused: the plain API port 8728 needs an explicit opt-in.
+ * Options of `connectTLS`.
  *
- * The plain `api` service sends the password in clear text, so the deck no
- * longer logs in over it by default. Use `connectTLS` (api-ssl, port 8729),
- * or `connectWith` with `tls` false and `allowInsecureAuth` true on a link
- * you trust. Kept so that an old call fails with this pointer.
- *
- * @param host {string}     router IP address or DNS name
- * @param user {string}     RouterOS user name
- * @param password {string} RouterOS password
- * @throws {Error} always, kind "routeros", before anything is dialled
+ * @field port {int}     API TCP port, 1-65535
+ * @field caPem {string} PEM text of the CA, or of the self-signed router
+ *        certificate, to verify against in place of the system roots; ""
+ *        for the system roots
  */
-export func connect(host as string, user as string, password as string) as null {
-    refusePlainLogin();
-}
+export def struct TLSOptions {
+    port as int init API_SSL_PORT,
+    caPem as string init ""
+};
 
 /**
- * Connect over the TLS API port 8729 (api-ssl). The recommended way in.
+ * Options of `connect`.
  *
- * The transport verifies the router's certificate against the host's trusted
- * roots; for a self-signed or private-CA certificate use `connectTLSWithCA`.
- * `MT_VERBOSE` in the environment seeds the verbose flag.
+ * @field port {int} API TCP port, 1-65535
+ * @field allowInsecureAuth {bool} log in without TLS, on a link you trust;
+ *        the password and every command cross the network in clear text
+ */
+export def struct ConnectOptions {
+    port as int init API_PORT,
+    allowInsecureAuth as bool init false
+};
+
+/**
+ * Connect over the plain API port 8728, when that was opted into.
+ *
+ * The plain `api` service sends the password and every command in clear
+ * text, so the login is refused unless `opts.allowInsecureAuth` is true.
+ * Prefer `connectTLS` (api-ssl, port 8729). `MT_VERBOSE` in the environment
+ * seeds the verbose flag.
  *
  * @param host {string}     router IP address or DNS name
  * @param user {string}     RouterOS user name
  * @param password {string} RouterOS password
+ * @param opts? {ConnectOptions} the port and the opt-in
  * @return {Client} an authenticated client
- * @throws {Error} kind "mikrotik" when the login fails, a `net.NetError`
- *   (kind "net") when the router cannot be reached
+ * @throws {Error} kind "routeros" on an invalid port or without
+ *                 `allowInsecureAuth` (nothing is dialled), kind "mikrotik"
+ *                 when the login fails, a `net.NetError` (kind "net") when
+ *                 the router cannot be reached
+ * @example
+ *   def c as mt.Client init mt.connect("192.168.88.1", "admin", "secret",
+ *       mt.ConnectOptions{allowInsecureAuth: true});
  */
-export func connectTLS(host as string, user as string, password as string) as Client {
+export func connect(
+    host as string,
+    user as string,
+    password as string,
+    opts? as ConnectOptions) as Client {
+    ensurePort($opts.port);
+    if (not $opts.allowInsecureAuth) {
+        refusePlainLogin();
+    }
+    def o as mikrotik.Options init mikrotik.options($host, $user, $password);
+    $o.allowInsecureAuth = true;
     return Client{
-        session: mikrotik.connect(mikrotik.optionsTLS($host, $user, $password)),
+        session: mikrotik.connect(mikrotik.withPort($o, $opts.port)),
         user: $user,
         verbose: verboseFromEnv()
     };
 }
 
 /**
- * Connect over api-ssl (port 8729), trusting the given CA certificate.
+ * Connect over the TLS API port 8729 (api-ssl). The recommended way in.
  *
- * For a router whose certificate the host's trusted roots do not cover: a
- * self-signed one (`generateSelfSigned`) or one issued by a private CA. The
- * certificate is still verified, against `caPem` in place of the system
- * roots, and must name the dialled host (IP or DNS name) in its subject
- * alternative names. `MT_VERBOSE` in the environment seeds the verbose flag.
+ * The router's certificate is verified against the host's trusted roots, or
+ * against `opts.caPem` in their place, for a self-signed certificate
+ * (`generateSelfSigned`) or one of a private CA. It must name the dialled
+ * host (IP or DNS name) in its subject alternative names. `MT_VERBOSE` in
+ * the environment seeds the verbose flag.
  *
  * @param host {string}     router IP address or DNS name
  * @param user {string}     RouterOS user name
  * @param password {string} RouterOS password
- * @param caPem {string}    PEM text of the CA, or of the self-signed router
- *        certificate itself
+ * @param opts? {TLSOptions} another port, a certificate to trust
  * @return {Client} an authenticated client
- * @throws {Error} kind "routeros" when `caPem` holds no certificate (nothing
- *   is dialled), kind "mikrotik" when the login fails, a `net.NetError`
- *   (kind "net") when the router cannot be reached or its certificate does
- *   not verify
+ * @throws {Error} kind "routeros" on an invalid port or a `caPem` without a
+ *   certificate (nothing is dialled), kind "mikrotik" when the login fails,
+ *   a `net.NetError` (kind "net") when the router cannot be reached or its
+ *   certificate does not verify
+ * @example
+ *   def c as mt.Client init mt.connectTLS("192.168.88.1", "admin", "secret");
+ *   def moved as mt.Client init mt.connectTLS("192.168.88.1", "admin", "secret",
+ *       mt.TLSOptions{port: 18729, caPem: $caPem});
+ */
+export func connectTLS(
+    host as string,
+    user as string,
+    password as string,
+    opts? as TLSOptions) as Client {
+    def o as mikrotik.Options;
+    if ($opts.caPem == "") {
+        ensurePort($opts.port);
+        $o = mikrotik.withPort(mikrotik.optionsTLS($host, $user, $password), $opts.port);
+    } else {
+        $o = optionsWithCA($host, $opts.port, $user, $password, $opts.caPem);
+    }
+    return Client{session: mikrotik.connect($o), user: $user, verbose: verboseFromEnv()};
+}
+
+/**
+ * `connectTLS` with a CA certificate to trust.
+ *
+ * @param host {string}     router IP address or DNS name
+ * @param user {string}     RouterOS user name
+ * @param password {string} RouterOS password
+ * @param caPem {string}    PEM text of the certificate to trust
+ * @return {Client} an authenticated client
+ * @throws {Error} as `connectTLS`, kind "routeros" also on an empty `caPem`
+ * @deprecated use `connectTLS`; removed in 0.10.0
  */
 export func connectTLSWithCA(
     host as string,
     user as string,
     password as string,
     caPem as string) as Client {
-    return connectWithCA($host, API_SSL_PORT, $user, $password, $caPem);
+    ensurePemCertificate($caPem);
+    return connectTLS($host, $user, $password, TLSOptions{caPem: $caPem});
 }
 
 /**
- * Connect over TLS on an explicit port, trusting the given CA certificate.
- *
- * `connectTLSWithCA` with a port: for an api-ssl service moved off 8729.
+ * `connectTLS` with a port and a CA certificate to trust.
  *
  * @param host {string}     router IP address or DNS name
  * @param port {int}        API TCP port, 1-65535
  * @param user {string}     RouterOS user name
  * @param password {string} RouterOS password
- * @param caPem {string}    PEM text of the CA, or of the self-signed router
- *        certificate itself
+ * @param caPem {string}    PEM text of the certificate to trust
  * @return {Client} an authenticated client
- * @throws {Error} kind "routeros" on an invalid port or a `caPem` without a
- *   certificate (nothing is dialled), otherwise as `connectTLSWithCA`
+ * @throws {Error} as `connectTLS`, kind "routeros" also on an empty `caPem`
+ * @deprecated use `connectTLS`; removed in 0.10.0
  */
 export func connectWithCA(
     host as string,
@@ -124,15 +177,12 @@ export func connectWithCA(
     user as string,
     password as string,
     caPem as string) as Client {
-    return Client{
-        session: mikrotik.connect(optionsWithCA($host, $port, $user, $password, $caPem)),
-        user: $user,
-        verbose: verboseFromEnv()
-    };
+    ensurePemCertificate($caPem);
+    return connectTLS($host, $user, $password, TLSOptions{port: $port, caPem: $caPem});
 }
 
 /**
- * Build the `mikrotik` TLS options for `connectWithCA`, validated.
+ * Build the `mikrotik` TLS options for a CA certificate, validated.
  *
  * @param host {string}     router IP address or DNS name
  * @param port {int}        API TCP port, 1-65535
@@ -157,24 +207,17 @@ func optionsWithCA(
 }
 
 /**
- * Connect on an explicit port, with or without TLS.
- *
- * Without TLS the login and every command cross the network in clear text,
- * so it needs `allowInsecureAuth` (passed on to the `mikrotik` options of the
- * same name); with TLS the flag is ignored.
+ * `connectTLS` or `connect` on an explicit port.
  *
  * @param host {string}     router IP address or DNS name
  * @param port {int}        API TCP port, 1-65535
  * @param user {string}     RouterOS user name
  * @param password {string} RouterOS password
- * @param tls {bool}        wrap the connection in TLS (api-ssl)
- * @param allowInsecureAuth {bool} log in without TLS anyway, on a link you
- *        trust; refused when false and `tls` is false
+ * @param tls {bool}        true for `connectTLS`, false for `connect`
+ * @param allowInsecureAuth {bool} the option of `connect`; ignored with TLS
  * @return {Client} an authenticated client
- * @throws {Error} kind "routeros" on an invalid port or plain TCP without
- *                 `allowInsecureAuth`, kind "mikrotik" when the login
- *                 fails, a `net.NetError` (kind "net") when the router
- *                 cannot be reached
+ * @throws {Error} as `connectTLS` and `connect`
+ * @deprecated use `connectTLS` or `connect`; removed in 0.10.0
  */
 export func connectWith(
     host as string,
@@ -183,20 +226,14 @@ export func connectWith(
     password as string,
     tls as bool,
     allowInsecureAuth as bool) as Client {
-    ensurePort($port);
-    def o as mikrotik.Options init mikrotik.optionsTLS($host, $user, $password);
-    if (not $tls) {
-        if (not $allowInsecureAuth) {
-            refusePlainLogin();
-        }
-        $o = mikrotik.options($host, $user, $password);
-        $o.allowInsecureAuth = true;
+    if ($tls) {
+        return connectTLS($host, $user, $password, TLSOptions{port: $port});
     }
-    return Client{
-        session: mikrotik.connect(mikrotik.withPort($o, $port)),
-        user: $user,
-        verbose: verboseFromEnv()
-    };
+    return connect(
+        $host,
+        $user,
+        $password,
+        ConnectOptions{port: $port, allowInsecureAuth: $allowInsecureAuth});
 }
 
 /**
@@ -207,7 +244,7 @@ export func connectWith(
  */
 func refusePlainLogin() {
     raiseError("refusing to log in over the plain API (no TLS): the password would " +
-        "travel in clear text; use connectTLS, or connectWith with allowInsecureAuth true");
+        "travel in clear text; use connectTLS, or connect with allowInsecureAuth true");
 }
 
 /**

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the ipv6 topic.
 # Spliced into routeros_test.j via include - run with:
@@ -211,4 +211,22 @@ func testRemoveIpv6AddressHostBitsNeedExactMatch() {
     testing.assertEqual(
         fakeSentences($log, "/ipv6/address/remove"),
         ["/ipv6/address/remove =.id=*7"]);
+}
+
+func testAddIpv6AddressOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    addIpv6Address($c, "2001:db8:1::1/64", "brlan");
+    addIpv6Address(
+        $c,
+        "2001:db8:1::/64",
+        "brlan",
+        Ipv6AddressOptions{advertise: false, eui64: true});
+    addIpv6AddressWith($c, "2001:db8:1::/64", "brlan", false, true);
+    def adds as list of string init fakeSentences(fakeLog($c, $f), "/ipv6/address/add");
+    testing.assertContains($adds[0], "=advertise=yes");
+    testing.assertContains($adds[0], "=eui-64=no");
+    testing.assertContains($adds[1], "=advertise=no");
+    testing.assertContains($adds[1], "=eui-64=yes");
+    testing.assertEqual($adds[1], $adds[2]);
 }

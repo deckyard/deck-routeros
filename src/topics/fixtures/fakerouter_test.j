@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - a scripted RouterOS API peer for the verb tests.
 # Spliced into routeros_test.j via include - not a standalone module.
@@ -18,13 +18,14 @@
 #   def log as list of string init fakeLog($c, $f);
 
 # The script: rows per list path, traps per command, commands that drop the
-# connection; a stateful fake applies `add`, `set`, `remove` and `move` to its
-# rows, so a later print sees them.
+# connection, commands that go unanswered; a stateful fake applies `add`,
+# `set`, `remove` and `move` to its rows, so a later print sees them.
 def struct FakeRouter {
     rows as map of string to list of map of string to string,
     trapCategories as map of string to string,
     trapMessages as map of string to string,
     closeOn as list of string,
+    silentOn as list of string,
     stateful as bool
 };
 
@@ -46,6 +47,7 @@ func fakeRouter() {
         trapCategories: $texts,
         trapMessages: $texts,
         closeOn: [],
+        silentOn: [],
         stateful: false
     };
 }
@@ -71,6 +73,11 @@ func fakeWithClose(r as FakeRouter, command as string) {
     return $r;
 }
 
+func fakeWithSilence(r as FakeRouter, command as string) {
+    $r.silentOn[] = $command;
+    return $r;
+}
+
 func fakeStart(r as FakeRouter) {
     def l as net.Listener init net.listen("127.0.0.1:0");
     def addr as string init net.address($l);
@@ -82,7 +89,11 @@ func fakeStart(r as FakeRouter) {
 }
 
 func fakeClient(f as Fake) {
-    return connectWith("127.0.0.1", $f.port, "admin", "pw", false, true);
+    return connect(
+        "127.0.0.1",
+        "admin",
+        "pw",
+        ConnectOptions{port: $f.port, allowInsecureAuth: true});
 }
 
 func fakeLog(c as Client, f as Fake) {
@@ -129,6 +140,9 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
         if (lists.contains($r.closeOn, $cmd)) {
             net.close($conn);
             return $log;
+        }
+        if (lists.contains($r.silentOn, $cmd)) {
+            continue;
         }
         if (maps.has($r.trapMessages, $cmd)) {
             def trap as list of string init ["!trap", "=message=" + $r.trapMessages[$cmd]];

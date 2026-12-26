@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - PPPoE client, and the PPP user database shared by the
 # L2TP / SSTP / OpenVPN / PPTP remote-access servers.
@@ -202,10 +202,10 @@ export func pppActive(c as Client) as list of PppSession {
 }
 
 /**
- * Disconnect a VPN or dial-in client now.
+ * Disconnect a VPN or dial-in client now: every active session of the login.
  *
  * @param c {Client}    an open client
- * @param name {string} login whose session to end
+ * @param name {string} login whose sessions to end
  * @throws {Error} kind "routeros" on an empty or spaced name, or when that
  *                 login has no active session
  */
@@ -216,11 +216,18 @@ export func kickPppUser(c as Client, name as string) as null {
         PPP_ACTIVE_PATH,
         [".id", "name"],
         ["?name=" + $name]);
-    def row as map of string to string init findRowByField($rows, "name", $name);
-    if (len($row) == 0) {
+    def ids as list of string init [];
+    for (def row in $rows) {
+        if (rowValue($row, "name") == $name) {
+            $ids[] = rowValue($row, ".id");
+        }
+    }
+    if (len($ids) == 0) {
         raiseError("\"" + $name + "\" has no active PPP session");
     }
-    remove($c, PPP_ACTIVE_PATH, rowValue($row, ".id"));
+    for (def id in $ids) {
+        remove($c, PPP_ACTIVE_PATH, $id);
+    }
 }
 
 /**

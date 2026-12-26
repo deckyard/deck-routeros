@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the tools topic.
 # Spliced into routeros_test.j via include - run with:
@@ -375,4 +375,51 @@ func testUrlCredentialsRedacted() {
         $message = $e.message;
     }
     testing.assertFalse(strings.contains($message, "s3cret"));
+}
+
+func testPingOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    ping($c, "1.1.1.1");
+    ping($c, "1.1.1.1", PingOptions{count: 9});
+    pingWith($c, "1.1.1.1", 9);
+    def pings as list of string init fakeSentences(fakeLog($c, $f), PING_COMMAND);
+    testing.assertContains($pings[0], "=count=4");
+    testing.assertContains($pings[1], "=count=9");
+    testing.assertEqual($pings[1], $pings[2]);
+}
+
+func testBandwidthTestOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    bandwidthTest($c, "192.168.88.2", 5, "both");
+    bandwidthTest($c, "192.168.88.2", 5, "both", BandwidthOptions{user: "bt", password: "pw"});
+    bandwidthTestWith($c, "192.168.88.2", 5, "both", "bt", "pw");
+    def runs as list of string init fakeSentences(fakeLog($c, $f), BANDWIDTH_TEST_COMMAND);
+    testing.assertFalse(strings.contains($runs[0], "=user="));
+    testing.assertContains($runs[1], "=user=bt");
+    testing.assertContains($runs[1], "=password=pw");
+    testing.assertEqual($runs[1], $runs[2]);
+}
+
+func testConfigureEmailOptions() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        EMAIL_PATH,
+        [{"server": "old", "tls": "no"}]));
+    def c as Client init fakeClient($f);
+    configureEmail($c, "smtp.example.org", 587, "r@example.org", "u", "p");
+    configureEmail(
+        $c,
+        "smtp.example.org",
+        587,
+        "r@example.org",
+        "u",
+        "p",
+        EmailOptions{tls: EMAIL_TLS_STARTTLS});
+    configureEmailWith($c, "smtp.example.org", 587, "r@example.org", "u", "p", EMAIL_TLS_STARTTLS);
+    def sets as list of string init fakeSentences(fakeLog($c, $f), EMAIL_PATH + "/set");
+    testing.assertFalse(strings.contains($sets[0], "=tls="));
+    testing.assertContains($sets[1], "=tls=" + EMAIL_TLS_STARTTLS);
+    testing.assertEqual($sets[1], $sets[2]);
 }

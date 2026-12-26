@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the netwatch topic.
 # Spliced into routeros_test.j via include - run with:
@@ -88,4 +88,29 @@ func failWatchHostWithBadInterval() {
 
 func testWatchHostWithRejectsBadInterval() {
     testing.assertThrows("failWatchHostWithBadInterval", "routeros");
+}
+
+func testWatchHostOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    watchHost($c, "192.168.88.10", "nas");
+    watchHost($c, "192.168.88.10", "nas", WatchOptions{interval: "10s"});
+    watchHostWith($c, "192.168.88.10", "10s", "nas");
+    def adds as list of string init fakeSentences(fakeLog($c, $f), NETWATCH_PATH + "/add");
+    testing.assertFalse(strings.contains($adds[0], "=interval="));
+    testing.assertContains($adds[1], "=interval=10s");
+    testing.assertEqual($adds[1], $adds[2]);
+}
+
+func failWatchHostBlankInterval() {
+    watchHost(offlineClient(), "192.168.88.10", "nas", WatchOptions{interval: " "});
+}
+
+func failWatchHostWithEmptyInterval() {
+    watchHostWith(offlineClient(), "192.168.88.10", "", "nas");
+}
+
+func testWatchHostRefusesABlankInterval() {
+    testing.assertThrows("failWatchHostBlankInterval", "routeros");
+    testing.assertThrows("failWatchHostWithEmptyInterval", "routeros");
 }

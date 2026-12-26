@@ -15,7 +15,7 @@ An SSL service without a certificate shows as `invalid` in
 2. `importCertificatePem`: a certificate from your CA, or from the
    Jennifer `acme` module when the router is behind NAT.
 3. `generateSelfSigned`: LAN-only services whose clients trust it
-   explicitly (`connectTLSWithCA`). Validity 1-7300 days.
+   explicitly (`caPem` of `connectTLS`). Validity 1-7300 days.
 
 All of them need a correct clock. A router that booted without NTP
 rejects every certificate; set up [clock.md](clock.md) first.
@@ -25,7 +25,7 @@ rejects every certificate; set up [clock.md](clock.md) first.
 mt.generateSelfSigned($c, "router-lan", "router.lan", 1095);
 mt.assignServiceCertificate($c, "api-ssl", "router-lan");
 mt.restrictService($c, "api-ssl", "10.0.9.0/24");
-# from now on connect with mt.connectTLSWithCA(...), see below
+# from now on connect with mt.connectTLS and its PEM, see below
 
 # Let's Encrypt on an internet-reachable router
 mt.enableCloudDns($c);
@@ -45,7 +45,7 @@ for (def cert in $soon) {
 
 `connectTLS` verifies the router against the host's trusted roots, which
 do not hold a self-signed certificate, so the handshake fails with a
-`net.NetError`. Connect with `connectTLSWithCA` and the certificate's PEM
+`net.NetError`. Connect with `connectTLS` and the certificate's PEM
 instead ([core.md](core.md#self-signed-or-private-ca-certificates-connecttlswithca)).
 
 `generateSelfSigned` puts the common name into the subject alternative
@@ -69,14 +69,14 @@ def pem as string init mt.readFileText($c, "router-lan.crt");
 fs.writeString("router-lan.crt", $pem);
 mt.removeFile($c, "router-lan.crt");
 # later, and from every other host:
-def c2 as mt.Client init mt.connectTLSWithCA("router.lan", "admin", "secret",
-    fs.readString("router-lan.crt"));
+def c2 as mt.Client init mt.connectTLS("router.lan", "admin", "secret",
+    mt.TLSOptions{caPem: fs.readString("router-lan.crt")});
 ```
 
 Only the certificate leaves the router; its private key stays there. The
 first connection, the one that generates the certificate, has nothing to
 verify the router with yet: make it on a link you trust (a cable, the
-management VLAN) with `connectWith` and `allowInsecureAuth` (see
+management VLAN) with `connect` and `allowInsecureAuth` (see
 [core.md](core.md#plain-tcp-allowinsecureauth)), or bring the router up
 with a certificate from your CA through `importCertificatePem` and pass
 that CA's PEM.

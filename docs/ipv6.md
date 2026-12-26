@@ -45,7 +45,7 @@ for (def a in mt.ipv6Addresses($c)) {
 - `enableIpv6` and `disableIpv6` take full effect after a reboot. The
   setting is stored at once; the running stack may not change until then.
 - The prefix of an address is announced only with `advertise` true
-  (`addIpv6Address` sets it; `addIpv6AddressWith` lets you choose).
+  (the default of `addIpv6Address`; `mt.Ipv6AddressOptions` changes it).
   Without it, clients do not autoconfigure: right for a router-to-router
   link, wrong for a LAN.
 - `removeIpv6Address` refuses dynamic addresses; remove what creates them

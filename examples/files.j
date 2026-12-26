@@ -1,7 +1,7 @@
 #!/usr/bin/env -S jennifer run
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 /**
  * files example - files and configuration backups.
@@ -32,7 +32,8 @@ for (def f in $storage) {
     io.printf("file %s (%s) %d bytes\n", $f.name, $f.kind, $f.size);
 }
 
-#   mt.saveBackupWith($c, "before-changes", "a strong password");
+#   mt.saveBackup($c, "before-changes",
+#       mt.BackupOptions{password: "a strong password"});
 #   mt.writeFileText($c, "note.txt", "hello");
 
 mt.disconnect($c);

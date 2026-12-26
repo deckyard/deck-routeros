@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - files and backups.
 # Spliced into routeros.j via include - not a standalone module.
@@ -45,43 +45,75 @@ export func files(c as Client) as list of RouterFile {
     return $out;
 }
 
+# The password of a `BackupOptions` that sets none. No real password holds a
+# NUL, so an empty one (an unset variable) is told apart and refused.
+def const NO_PASSWORD as string init "\u0000";
+
 /**
- * Save a full configuration backup (unencrypted).
+ * Options of `saveBackup`.
+ *
+ * @field password {string} encryption password, needed again to restore;
+ *        left out, the backup is not encrypted; "" is refused
+ */
+export def struct BackupOptions {
+    password as string init NO_PASSWORD
+};
+
+/**
+ * Save a full configuration backup, encrypted when a password is given.
  *
  * Writes `<name>.backup` to the router's storage and checks that it
  * exists before returning. The backup holds the whole configuration,
- * password hashes and keys included: use `saveBackupWith` for anything
+ * password hashes and keys included: set `opts.password` for anything
  * that leaves the router. Restoring (`/system backup load`) is not
  * wrapped; it reboots into a possibly different identity.
  *
  * @param c {Client}    an open client
  * @param name {string} backup name without extension (e.g. "nightly")
- * @throws {Error} kind "routeros" on a bad name or when the file did
- *                 not appear (e.g. storage full)
+ * @param opts? {BackupOptions} the encryption password; left out, the
+ *        backup is not encrypted
+ * @throws {Error} kind "routeros" on a bad name, an empty password, or
+ *                 when the file did not appear (e.g. storage full)
+ * @example
+ *   mt.saveBackup($c, "nightly", mt.BackupOptions{password: "a strong password"});
  */
-export func saveBackup(c as Client, name as string) as null {
+export func saveBackup(c as Client, name as string, opts? as BackupOptions) as null {
     ensureName($name, "backup");
-    apiRun($c, "/system/backup/save", {"name": $name});
+    def attrs as map of string to string init {"name": $name};
+    if ($opts.password != NO_PASSWORD) {
+        ensureBackupPassword($opts.password);
+        $attrs["password"] = $opts.password;
+    }
+    apiRun($c, "/system/backup/save", $attrs);
     ensureBackupExists($c, $name);
 }
 
 /**
- * Save a configuration backup encrypted with a password.
+ * `saveBackup` with a password.
  *
  * @param c {Client}        an open client
  * @param name {string}     backup name without extension
- * @param password {string} encryption password (needed again to restore)
- * @throws {Error} kind "routeros" on a bad name, an empty password, or
- *                 when the file did not appear
+ * @param password {string} encryption password
+ * @throws {Error} as `saveBackup`, kind "routeros" also on an empty password
+ * @deprecated use `saveBackup`; removed in 0.10.0
  */
 export func saveBackupWith(c as Client, name as string, password as string) as null {
-    ensureName($name, "backup");
+    ensureBackupPassword($password);
+    saveBackup($c, $name, BackupOptions{password: $password});
+}
+
+/**
+ * Refuse a backup password that is empty or only spaces.
+ *
+ * @param password {string} the candidate
+ * @throws {Error} kind "routeros" when it is
+ * @internal
+ */
+func ensureBackupPassword(password as string) {
     if (strings.trim($password) == "") {
-        raiseError("the backup password must not be empty - use saveBackup for an unencrypted " +
+        raiseError("the backup password must not be empty - leave it out for an unencrypted " +
             "backup");
     }
-    apiRun($c, "/system/backup/save", {"name": $name, "password": $password});
-    ensureBackupExists($c, $name);
 }
 
 /**

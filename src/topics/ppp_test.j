@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the ppp topic.
 # Spliced into routeros_test.j via include - run with:
@@ -178,4 +178,22 @@ func testKickPppUserQueriesByName() {
         fakeSentence($log, PPP_ACTIVE_PATH + "/print"),
         "?name=bob"));
     testing.assertTrue(fakeSaw($log, PPP_ACTIVE_PATH + "/remove =.id=*4"));
+}
+
+# A login connected twice loses both sessions.
+func testKickPppUserEndsEverySession() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        PPP_ACTIVE_PATH,
+        [
+            {".id": "*4", "name": "bob"},
+            {".id": "*5", "name": "eve"},
+            {".id": "*6", "name": "bob"}
+        ]));
+    def c as Client init fakeClient($f);
+    kickPppUser($c, "bob");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, PPP_ACTIVE_PATH + "/remove =.id=*4"));
+    testing.assertTrue(fakeSaw($log, PPP_ACTIVE_PATH + "/remove =.id=*6"));
+    testing.assertFalse(fakeSaw($log, PPP_ACTIVE_PATH + "/remove =.id=*5"));
 }

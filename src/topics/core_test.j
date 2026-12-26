@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the core topic.
 # Spliced into routeros_test.j via include - run with:
@@ -857,4 +857,36 @@ func testMoreSecretsRedacted() {
     testing.assertEqual(loggedValueFor("/interface/macsec/add", "cak", "k"), "<redacted>");
     testing.assertEqual(loggedValueFor("/system/ntp/key/add", "key", "k"), "<redacted>");
     testing.assertEqual(loggedValueFor("/container/envs/add", "key", "TZ"), "TZ");
+}
+
+func failConnectTLSPortZero() {
+    connectTLS("192.168.88.1", "admin", "secret", TLSOptions{port: 0});
+}
+
+func failConnectTLSBadPem() {
+    connectTLS("192.168.88.1", "admin", "secret", TLSOptions{caPem: "not a certificate"});
+}
+
+func failConnectTLSDial() {
+    connectTLS("127.0.0.1", "admin", "secret", TLSOptions{port: 1, caPem: TEST_CA_PEM});
+}
+
+func failConnectPortZero() {
+    connect("192.168.88.1", "admin", "secret", ConnectOptions{port: 0, allowInsecureAuth: true});
+}
+
+func testConnectOptionsAreChecked() {
+    testing.assertThrows("failConnectTLSPortZero", "routeros");
+    testing.assertThrows("failConnectTLSBadPem", "routeros");
+    testing.assertThrows("failConnectTLSDial", "net");
+    testing.assertThrows("failConnectPortZero", "routeros");
+}
+
+func testConnectOptionDefaults() {
+    def secure as TLSOptions;
+    def plain as ConnectOptions;
+    testing.assertEqual($secure.port, 8729);
+    testing.assertEqual($secure.caPem, "");
+    testing.assertEqual($plain.port, 8728);
+    testing.assertFalse($plain.allowInsecureAuth);
 }

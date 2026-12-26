@@ -83,7 +83,7 @@ small router may not fit a list of a million entries.
   server. `addDnsEntry` is not idempotent: a second call adds a duplicate.
 - A WAN set up with `setupWan` adopts the ISP's DNS servers on every
   lease, replacing what `setDnsServers` set. Use
-  `mt.setupWanWith($c, "ether1", false, true)` to keep yours.
+  `mt.setupWan($c, "ether1", mt.WanOptions{usePeerDns: false})` to keep yours.
 - After `setDnsServers`, answers from the old upstreams stay cached until
   their TTL expires; `flushDnsCache` applies the change at once.
 - An empty `dnsCacheFor` result means nobody asked for that name

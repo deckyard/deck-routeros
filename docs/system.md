@@ -57,7 +57,7 @@ the close, or a `net.NetError` once the command was sent all count as done.
 Every other failure is re-thrown: a refusal (`!trap`, e.g. the user lacks the
 `reboot` policy) as `mikrotik.MikrotikError`, a network error before the
 command was sent, a timeout, a cap. The `Client` is unusable afterwards;
-reconnect with `mt.connectTLS` (or `mt.connectTLSWithCA`). `shutdown` needs
+reconnect with `mt.connectTLS`. `shutdown` needs
 someone on site to power the router back on.
 
 ## Device mode

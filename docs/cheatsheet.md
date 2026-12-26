@@ -20,11 +20,11 @@ Guide: [Core](core.md).
 
 | Function | Returns | Notes |
 |---|---|---|
-| `connect(host, user, password)` | | always refused (`routeros` error, nothing dialled): plain TCP needs `connectWith` with `allowInsecureAuth` |
-| `connectTLS(host, user, password)` | `Client` | api-ssl, port 8729, the recommended way in; the certificate is verified; `MT_VERBOSE` seeds the verbose flag |
-| `connectTLSWithCA(host, user, password, caPem)` | `Client` | api-ssl, port 8729, verified against `caPem` (a private CA or the self-signed router certificate) instead of the system roots; the certificate must name the host in its SAN; a `caPem` without `BEGIN CERTIFICATE` is a `routeros` error |
-| `connectWithCA(host, port, user, password, caPem)` | `Client` | `connectTLSWithCA` on an explicit port (1-65535, else `routeros` error) |
-| `connectWith(host, port, user, password, tls, allowInsecureAuth)` | `Client` | explicit port (1-65535, else `routeros` error) and TLS choice; without TLS only when `allowInsecureAuth` is true (password in clear text), else `routeros` error |
+| `connect(host, user, password, opts? as ConnectOptions)` | `Client` | the plain api service, port 8728, password in clear text; a `routeros` error, nothing dialled, unless `allowInsecureAuth` is true |
+| `connectTLS(host, user, password, opts? as TLSOptions)` | `Client` | api-ssl, port 8729, the recommended way in; the certificate is verified against the system roots or `caPem` and must name the host in its SAN; `MT_VERBOSE` seeds the verbose flag |
+| `connectTLSWithCA(host, user, password, caPem)` | `Client` | Deprecated for `connectTLS`, removed in 0.10.0 |
+| `connectWithCA(host, port, user, password, caPem)` | `Client` | Deprecated for `connectTLS`, removed in 0.10.0 |
+| `connectWith(host, port, user, password, tls, allowInsecureAuth)` | `Client` | Deprecated for `connectTLS` and `connect`, removed in 0.10.0 |
 | `disconnect(c)` | | close the session; the client is unusable afterwards |
 | `getAll(c, path)` | `list of map of string to string` | every item under any list path, one property map each |
 | `add(c, path, attrs)` | `string` | create an item; returns its id (e.g. `"*3"`) |
@@ -41,6 +41,24 @@ Guide: [Core](core.md).
 | `moveRuleToBottom(c, path, id)` | | same as `moveRule` with `""` |
 | `setVerbose(c, enabled)` | `Client` | returns a copy with command logging on/off: `$c = mt.setVerbose($c, true);`; secrets (passwords, keys, PSKs, PINs, file contents, container env values, SNMP community names) print as `<redacted>`, in query words too |
 | `isVerbose(c)` | `bool` | whether the client logs commands |
+
+### `TLSOptions`
+
+Options of `connectTLS`.
+
+| Field | Meaning |
+|---|---|
+| `port as int` | API port, 1-65535; default 8729 |
+| `caPem as string` | PEM of the CA, or of the self-signed router certificate, to verify against; default `""`, the system roots |
+
+### `ConnectOptions`
+
+Options of `connect`.
+
+| Field | Meaning |
+|---|---|
+| `port as int` | API port, 1-65535; default 8728 |
+| `allowInsecureAuth as bool` | log in without TLS, on a link you trust; default false |
 
 ### `Client`
 
@@ -113,7 +131,7 @@ Guide: [Infrastructure as code](iac.md).
 | `ok as bool` | every change was applied |
 | `done as list of Change` | the applied changes |
 | `undone as list of Change` | after a failure, the changes undone |
-| `notUndone as list of Change` | after a failure, removes and failed undo steps |
+| `notUndone as list of Change` | after a failure, what is or may be in place: the failed step if its answer was lost, removes, failed undo steps |
 | `errorKind as string` | the failure's kind, `""` when ok |
 | `errorMessage as string` | the failure's message, `""` when ok |
 
@@ -919,8 +937,8 @@ Guide: [DHCP](dhcp.md).
 | `addStaticLease(c, address, mac, comment)` | `string` | Reserve an IPv4 address for a MAC (any case, sent uppercased). Not idempotent. |
 | `removeLeaseByMac(c, mac)` | | Throws on a malformed MAC or when no lease has it. |
 | `dhcpClients(c)` | `list of DhcpClient` | All DHCP clients with lease state. |
-| `setupWan(c, interfaceName)` | `string` | DHCP client on the WAN; adopts the ISP's route and DNS. Idempotent by interface: an existing client is returned untouched. |
-| `setupWanWith(c, interfaceName, usePeerDns, addDefaultRoute)` | `string` | Same, choosing whether to adopt the ISP's DNS and default route. |
+| `setupWan(c, interfaceName, opts? as WanOptions)` | `string` | DHCP client on the WAN; adopts the ISP's route and DNS unless declined. Idempotent by interface: an existing client is returned untouched. |
+| `setupWanWith(c, interfaceName, usePeerDns, addDefaultRoute)` | `string` | Deprecated for `setupWan`, removed in 0.10.0 |
 | `wanStatus(c, interfaceName)` | `DhcpClient` | Check `bound`. Throws when no DHCP client runs there. |
 | `renewWan(c, interfaceName)` | | DHCP renew now. |
 | `removeDhcpClient(c, interfaceName)` | | The uplink loses its address, route and DNS. |
@@ -967,6 +985,15 @@ One DHCP lease: an address handed out to, or reserved for, a device.
 | `dynamic as bool` | true for an automatic lease, false for a reservation |
 | `expiresAfter as string` | time until the lease runs out, "" for static |
 | `comment as string` | free-text comment, "" when unset |
+
+### `WanOptions`
+
+Options of `setupWan`.
+
+| Field | Meaning |
+|---|---|
+| `usePeerDns as bool` | adopt the ISP's DNS servers; default true |
+| `addDefaultRoute as bool` | install the ISP's default route; default true |
 
 ### `DhcpClient`
 
@@ -1088,8 +1115,8 @@ Guide: [IPv6](ipv6.md).
 | `setIpv6AcceptRouterAdvertisements(c, enabled)` | | Router configures itself from received RAs. |
 | `ipv6Addresses(c)` | `list of Ipv6Address` | Static and dynamic; check `dynamic`. |
 | `ipv6AddressesOn(c, interfaceName)` | `list of Ipv6Address` | Filtered by exact interface name. |
-| `addIpv6Address(c, cidr, interfaceName)` | `string` | Advertised, no EUI-64. A LAN wants a /64. IPv4 CIDR rejected. |
-| `addIpv6AddressWith(c, cidr, interfaceName, advertise, eui64)` | `string` | Choose `advertise` (SLAAC on the LAN) and `eui64` (host part from the MAC). |
+| `addIpv6Address(c, cidr, interfaceName, opts? as Ipv6AddressOptions)` | `string` | Static IPv6 address (IPv4 CIDR rejected), advertised in RAs unless `advertise` is false; SLAAC needs a /64. |
+| `addIpv6AddressWith(c, cidr, interfaceName, advertise, eui64)` | `string` | Deprecated for `addIpv6Address`, removed in 0.10.0 |
 | `removeIpv6Address(c, cidr)` | | Matched by value (case, zero compression ignored), an EUI-64 row also by its prefix; refuses dynamic addresses. |
 | `ipv6Nd(c)` | `list of Ipv6Nd` | Neighbor-discovery (RA) entries. |
 | `advertiseIpv6On(c, interfaceName)` | `string` | Enables or creates the interface's RA entry. Idempotent. |
@@ -1113,6 +1140,15 @@ The router's global IPv6 settings.
 | `acceptRouterAdvertisements as bool` | true when the router configures itself from RAs it receives |
 | `acceptRedirects as bool` | true when ICMPv6 redirects are honored |
 | `maxNeighborEntries as int` | neighbor-cache size limit, 0 when absent |
+
+### `Ipv6AddressOptions`
+
+Options of `addIpv6Address`.
+
+| Field | Meaning |
+|---|---|
+| `advertise as bool` | announce the prefix in RAs (SLAAC on the LAN); default true |
+| `eui64 as bool` | derive the host part from the MAC; default false |
 
 ### `Ipv6Address`
 
@@ -1255,7 +1291,7 @@ Guide: [PPPoE](ppp.md).
 | `disableVpnUser(c, name)` | | Parks the login without deleting it. |
 | `pppProfiles(c)` | `list of PppProfile` | Address and DNS templates for sessions. |
 | `pppActive(c)` | `list of PppSession` | Sessions on every PPP server. |
-| `kickPppUser(c, name)` | | Throws when the login has no session. |
+| `kickPppUser(c, name)` | | Ends every session of the login. Throws when the login has no session. |
 | `pppoeClients(c)` | `list of PppoeClient` | All PPPoE clients with session state. |
 | `setupPppoe(c, name, interfaceName, user, password)` | `string` | Adopts the ISP's route and DNS. Idempotent by name. Masquerade `name`, not the port. |
 | `pppoeStatus(c, name)` | `PppoeClient` | Check `running`. Throws when no client has that name. |
@@ -1413,7 +1449,7 @@ Guide: [Management services](services.md).
 
 | Function | Returns | Notes |
 |---|---|---|
-| `services(c)` | `list of Service` | the fixed list: api, api-ssl, ftp, ssh, telnet, winbox, www, www-ssl |
+| `services(c)` | `list of Service` | the configurable services (api, api-ssl, ftp, ssh, telnet, winbox, www, www-ssl), without dynamic entries |
 | `serviceByName(c, name)` | `Service` | unknown name rejected with the valid names |
 | `enableService(c, name)` |  | unknown name rejected |
 | `disableService(c, name)` |  | disabling the API service this session uses disconnects it |
@@ -1486,8 +1522,8 @@ Guide: [Static routes](routing.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `routes(c)` | `list of Route` | Static, connected and dynamic routes; filter on `dynamic`. The whole table in one reply: kind `"limit"` on a BGP-sized table. |
-| `addRoute(c, dstAddress, gateway, comment)` | `string` | Destination must be IPv4 CIDR. Gateway: IP address, or the name of an interface on the router. |
-| `addRouteWithDistance(c, dstAddress, gateway, distance, comment)` | `string` | Distance 1-255, lower wins (static default 1); a higher-distance twin is a backup. |
+| `addRoute(c, dstAddress, gateway, comment, opts? as RouteOptions)` | `string` | IPv4; the gateway is an IP address or an interface name; `distance` 1-255, lower wins |
+| `addRouteWithDistance(c, dstAddress, gateway, distance, comment)` | `string` | Deprecated for `addRoute`, removed in 0.10.0 |
 | `addDefaultRoute(c, gateway, comment)` | `string` | Route to `DEFAULT_ROUTE`. |
 | `removeRoute(c, dstAddress)` | - | First static route to that network (compared canonically, queried by destination); dynamic routes are skipped. |
 | `enableRoute(c, dstAddress)` | - | First static route to the destination. |
@@ -1518,6 +1554,14 @@ One policy routing rule: which traffic looks routes up in which table.
 | `table as string` | the routing table consulted |
 | `disabled as bool` | true when switched off |
 | `comment as string` | free-text comment, "" when unset |
+
+### `RouteOptions`
+
+Options of `addRoute`.
+
+| Field | Meaning |
+|---|---|
+| `distance as int` | route preference, 1-255, lower wins; default 0, the router's own (1) |
 
 ### `Route`
 
@@ -1813,8 +1857,8 @@ Guide: [Remote-access VPN](vpn.md).
 | `enableSstpServer(c, certificate, port)` |  | TLS over TCP; 443 looks like HTTPS. Certificate must exist. Opens the port. Idempotent. |
 | `disableSstpServer(c)` |  | Also removes its firewall accept. |
 | `sstpClients(c)` | `list of SstpClient` | Dial-out tunnels. |
-| `addSstpClient(c, name, serverAddress, user, password)` | `string` | Throws on an empty or spaced name or user, empty password, or empty or spaced server. Existing name: returns its id. Sets `verify-server-certificate=yes` (the server's CA must be in the router's store). |
-| `addSstpClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | As `addSstpClient`; `false` skips the certificate check (MITM-able). |
+| `addSstpClient(c, name, serverAddress, user, password, opts? as VpnClientOptions)` | `string` | Sets `verify-server-certificate=yes` (the server's CA must be in the router's store) unless told not to. Throws on an empty or spaced name, user or server, or an empty password. Existing name: returns its id. |
+| `addSstpClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | Deprecated for `addSstpClient`, removed in 0.10.0 |
 | `removeSstpClient(c, name)` |  | Throws when no client has that name. |
 
 | Constant | Value |
@@ -1832,6 +1876,14 @@ The SSTP server settings.
 | `port as int` | TCP port it listens on (443 by default) |
 | `certificate as string` | TLS certificate it serves |
 | `defaultProfile as string` | PPP profile applied to logins |
+
+### `VpnClientOptions`
+
+Options of `addSstpClient` and `addOvpnClient`.
+
+| Field | Meaning |
+|---|---|
+| `verifyServerCertificate as bool` | check the server's certificate; default true, false lets anyone on the path pose as the server |
 
 ### `SstpClient`
 
@@ -1857,8 +1909,8 @@ Guide: [Remote-access VPN](vpn.md).
 | `enableOvpnServer(c, certificate, port)` |  | Routed (`mode=ip`), TCP; 1194 is the usual port. Certificate must exist. Opens the port. Idempotent. |
 | `disableOvpnServer(c)` |  | Also removes its firewall accept. |
 | `ovpnClients(c)` | `list of OvpnClient` | Dial-out tunnels. |
-| `addOvpnClient(c, name, serverAddress, user, password)` | `string` | Throws on an empty or spaced name or user, empty password, or empty or spaced server. Existing name: returns its id. Sets `verify-server-certificate=yes`. |
-| `addOvpnClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | As `addOvpnClient`; `false` skips the certificate check (MITM-able). |
+| `addOvpnClient(c, name, serverAddress, user, password, opts? as VpnClientOptions)` | `string` | As `addSstpClient`, with the same options. |
+| `addOvpnClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | Deprecated for `addOvpnClient`, removed in 0.10.0 |
 | `removeOvpnClient(c, name)` |  | Throws when no client has that name. |
 
 | Constant | Value |
@@ -1993,8 +2045,8 @@ Guide: [Netwatch](netwatch.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `netwatchHosts(c)` | `list of NetwatchHost` | Every watched host with state. |
-| `watchHost(c, host, comment)` | `string` | Returns the id. Router default interval. Idempotent per host: an existing entry is returned unchanged. |
-| `watchHostWith(c, host, interval, comment)` | `string` | As `watchHost` with a probe interval ("10s", "1m", "HH:MM:SS"). |
+| `watchHost(c, host, comment, opts? as WatchOptions)` | `string` | Returns the id. Router default interval unless `interval` is set. Idempotent per host: an existing entry is returned unchanged. |
+| `watchHostWith(c, host, interval, comment)` | `string` | Deprecated for `watchHost`, removed in 0.10.0 |
 | `watchHostScripted(c, host, downScript, upScript, comment)` | `string` | RouterOS scripts run on each down / up transition; at least one required. Idempotent like `watchHost`. |
 | `hostStatus(c, host)` | `NetwatchHost` | Throws `routeros` when the host is not watched. |
 | `downHosts(c)` | `list of NetwatchHost` | Hosts with status "down"; "unknown" (not probed yet) is excluded. |
@@ -2005,6 +2057,14 @@ Guide: [Netwatch](netwatch.md).
 | Constant | Value |
 |---|---|
 | `NETWATCH_PATH` | `"/tool/netwatch"` |
+
+### `WatchOptions`
+
+Options of `watchHost`.
+
+| Field | Meaning |
+|---|---|
+| `interval as string` | "10s", "1m", "HH:MM:SS"; default `""`, the router's own |
 
 ### `NetwatchHost`
 
@@ -2266,8 +2326,8 @@ Guide: [Files & backups](files.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `files(c)` | `list of RouterFile` | files and directories on the router's storage; contents are not read |
-| `saveBackup(c, name)` |  | writes `<name>.backup`, checks it appeared; unencrypted, holds secrets |
-| `saveBackupWith(c, name, password)` |  | encrypted; empty password rejected; checks the file appeared |
+| `saveBackup(c, name, opts? as BackupOptions)` |  | writes `<name>.backup`, checks it appeared; without `password` unencrypted, holds secrets |
+| `saveBackupWith(c, name, password)` |  | Deprecated for `saveBackup`, removed in 0.10.0 |
 | `readFileText(c, name)` | `string` | small files only (a few KB); "" when too large to expose |
 | `writeFileText(c, name, contents)` |  | creates or overwrites; RouterOS v7 |
 | `removeFile(c, name)` |  | unknown file rejected |
@@ -2275,6 +2335,14 @@ Guide: [Files & backups](files.md).
 | Constant | Value |
 |---|---|
 | `FILE_PATH` | `"/file"` |
+
+### `BackupOptions`
+
+Options of `saveBackup`.
+
+| Field | Meaning |
+|---|---|
+| `password as string` | encryption password; left out, unencrypted; `""` refused |
 
 ### `RouterFile`
 
@@ -2456,16 +2524,16 @@ Guide: [Tools](tools.md).
 
 | Function | Returns | Notes |
 |---|---|---|
-| `ping(c, host)` | `PingResult` | 4 probes. Host is an IP or DNS name. |
-| `pingWith(c, host, count)` | `PingResult` | 1-100 probes; a count is always sent because an unbounded RouterOS ping never returns. |
+| `ping(c, host, opts? as PingOptions)` | `PingResult` | 4 probes unless `count` (1-100) is set; from the router. |
+| `pingWith(c, host, count)` | `PingResult` | Deprecated for `ping`, removed in 0.10.0 |
 | `isReachable(c, host)` | `bool` | `ping(...).reachable`. |
-| `bandwidthTest(c, host, seconds, direction)` | `BandwidthResult` | Against a btest server; 1-300 s; "receive", "transmit" or "both". Saturates the link. |
-| `bandwidthTestWith(c, host, seconds, direction, user, password)` | `BandwidthResult` | As `bandwidthTest`, with btest credentials ("" omits). |
+| `bandwidthTest(c, host, seconds, direction, opts? as BandwidthOptions)` | `BandwidthResult` | Against a btest server; 1-300 s; "receive", "transmit" or "both". Saturates the link. |
+| `bandwidthTestWith(c, host, seconds, direction, user, password)` | `BandwidthResult` | Deprecated for `bandwidthTest`, removed in 0.10.0 |
 | `traceroute(c, host)` | `list of TracerouteHop` | One probe per hop. |
 | `fetchUrl(c, url)` | `FetchResult` | URL must start with `http://` or `https://`; body in `data`; https checks the certificate (`check-certificate=yes-without-crl`). |
 | `downloadFile(c, url, fileName)` | `FetchResult` | Saves to router storage; file name without spaces; URL and certificate check as `fetchUrl`. |
-| `configureEmail(c, server, port, from, user, password)` |  | Leaves the TLS mode unchanged; empty user / password are not sent. |
-| `configureEmailWith(c, server, port, from, user, password, tls)` |  | `tls` is an `EMAIL_TLS_*` value or "" to keep it. Writes the pre-7.12 or 7.12+ property names, whichever the router has. |
+| `configureEmail(c, server, port, from, user, password, opts? as EmailOptions)` |  | Empty user / password are not sent; the TLS mode stays unless `tls` is set. Writes the pre-7.12 or 7.12+ property names, whichever the router has. |
+| `configureEmailWith(c, server, port, from, user, password, tls)` |  | Deprecated for `configureEmail`, removed in 0.10.0 |
 | `emailSettings(c)` | `EmailSettings` | No password: RouterOS stores it write-only. |
 | `sendEmail(c, recipient, subject, body)` |  | Needs `configureEmail` first. SMTP failure is `mikrotik`. |
 
@@ -2480,6 +2548,14 @@ Guide: [Tools](tools.md).
 | `EMAIL_TLS_IMPLICIT` | `"yes"` |
 | `BANDWIDTH_TEST_COMMAND` | `"/tool/bandwidth-test"` |
 
+### `EmailOptions`
+
+Options of `configureEmail`.
+
+| Field | Meaning |
+|---|---|
+| `tls as string` | an `EMAIL_TLS_*` value; default `""`, left unchanged |
+
 ### `EmailSettings`
 
 The router's outgoing e-mail (SMTP) settings.
@@ -2491,6 +2567,14 @@ The router's outgoing e-mail (SMTP) settings.
 | `from as string` | From: address |
 | `user as string` | SMTP login, "" when the relay needs none |
 | `tls as string` | one of the EMAIL_TLS_* values |
+
+### `PingOptions`
+
+Options of `ping`.
+
+| Field | Meaning |
+|---|---|
+| `count as int` | probes, 1-100; default 4 |
 
 ### `PingResult`
 
@@ -2506,6 +2590,15 @@ The outcome of a ping from the router.
 | `avgRtt as string` | average round trip as RouterOS prints it |
 | `maxRtt as string` | slowest round trip as RouterOS prints it |
 | `reachable as bool` | computed: whether at least one reply arrived |
+
+### `BandwidthOptions`
+
+Options of `bandwidthTest`.
+
+| Field | Meaning |
+|---|---|
+| `user as string` | btest user; default `""`, omitted |
+| `password as string` | btest password; default `""`, omitted |
 
 ### `BandwidthResult`
 

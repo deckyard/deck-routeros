@@ -11,7 +11,7 @@
 # checked against what src/ exports, the way check-docs.sh finds exports:
 #
 #   1  `mt.name(...)` names an exported function and passes as many arguments
-#      as it takes; `mt.name(...)` with a literal `...` is prose, not counted
+#      as it takes (an optional last one may be left out); `mt.name(...)` with a literal `...` is prose, not counted
 #   2  `mt.name` without a call names an exported function
 #   3  `mt.Name`, `mt.CONST`, `mt.Struct.field`, `mt.Enum.Variant` are exported
 #
@@ -41,7 +41,10 @@ funcs, known = {}, set()
 for f in sources:
     src = open(f, encoding='utf-8').read()
     for m in re.finditer(r'^export func ([A-Za-z][A-Za-z0-9]*)\(([^)]*)\)', src, re.M):
-        funcs[m.group(1)] = len([p for p in m.group(2).split(',') if p.strip()])
+        params = [p.split(' as ')[0].strip() for p in m.group(2).split(',') if p.strip()]
+        # an optional last parameter (`opts? as Options`) may be left out
+        least = len(params) - 1 if params and params[-1].endswith('?') else len(params)
+        funcs[m.group(1)] = (least, len(params))
     for m in re.finditer(r'^export def const ([A-Z][A-Z0-9_]*) as ', src, re.M):
         known.add(m.group(1))
     for m in re.finditer(r'^export def struct ([A-Za-z]\w*) \{(.*?)\};', src, re.M | re.S):
@@ -137,9 +140,10 @@ for f, text in texts.items():
             args = call_args(text, m.end())
             if args is None:
                 problems.append(f"{where}: {alias}.{name}( is never closed")
-            elif args.strip() != '...' and arity(args) != funcs[name]:
+            elif args.strip() != '...' and not funcs[name][0] <= arity(args) <= funcs[name][1]:
+                takes = ' or '.join(str(n) for n in sorted(set(funcs[name])))
                 problems.append(f"{where}: {alias}.{name}(...) passes {arity(args)} "
-                                f"argument(s), the code takes {funcs[name]}")
+                                f"argument(s), the code takes {takes}")
         else:
             refs += 1
             if name not in known:

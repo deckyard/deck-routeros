@@ -112,6 +112,9 @@ original error unchanged. `applyReport` returns an `Applied` instead:
   the removes leaves the earlier removes done (`notUndone`).
 - A connection lost during the apply also loses the undo; the steps sent
   before stay applied and are listed in `notUndone`.
+- A step whose answer was lost (a timeout, a dropped connection) may be in
+  place or not. It is the first entry of `notUndone` and not in `done`;
+  plan again on a new connection to see what the router holds.
 - The plan is applied against the ids it was read with. A router changed
   in between makes a step fail, which rolls back; plan again.
 - RouterOS has no transactions over the API, and its safe mode exists only

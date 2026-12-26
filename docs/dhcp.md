@@ -64,10 +64,10 @@ if ($wan.bound) {
 }
 ```
 
-`setupWan` and `setupWanWith` are idempotent: an existing client on the
-interface is returned untouched, with its old settings. `setupWanWith`
-can decline the ISP's DNS servers or default route, e.g. for a backup
-uplink routed with `addRouteWithDistance` ([routing.md](routing.md)).
+`setupWan` is idempotent: an existing client on the interface is returned
+untouched, with its old settings. `mt.WanOptions` can decline the ISP's
+DNS servers or default route, e.g. for a backup uplink routed with
+`addRoute` ([routing.md](routing.md)).
 `DhcpClient.addDefaultRoute` is a string because RouterOS has three
 values: `yes`, `no`, `special-classless`.
 

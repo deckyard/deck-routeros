@@ -21,7 +21,7 @@ Watch some hosts:
 
 ```jennifer
 mt.watchHost($c, "192.168.88.50", "printer");
-mt.watchHostWith($c, "192.168.88.10", "10s", "file server");
+mt.watchHost($c, "192.168.88.10", "file server", mt.WatchOptions{interval: "10s"});
 mt.watchHost($c, "1.1.1.1", "internet reachability");
 ```
 

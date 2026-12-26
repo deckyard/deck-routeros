@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - DHCP server, leases, and the WAN-side DHCP client.
 # Spliced into routeros.j via include - not a standalone module.
@@ -327,45 +327,36 @@ export func dhcpClients(c as Client) as list of DhcpClient {
 }
 
 /**
+ * Options of `setupWan`.
+ *
+ * @field usePeerDns {bool} adopt the ISP's DNS servers; false keeps the
+ *        servers set with `setDnsServers`
+ * @field addDefaultRoute {bool} install the ISP's default route; false for
+ *        a backup line whose route you manage with `addRoute`
+ */
+export def struct WanOptions {
+    usePeerDns as bool init true,
+    addDefaultRoute as bool init true
+};
+
+/**
  * Run a DHCP client on the WAN interface.
  *
- * The client installs the ISP's default route and adopts its DNS
- * servers. Idempotent: when a DHCP client already runs on the interface,
- * its id is returned and its settings are left alone. With
+ * By default the client installs the ISP's default route and adopts its
+ * DNS servers. Idempotent: when a DHCP client already runs on the
+ * interface, its id is returned and its settings are left alone. With
  * `addMasquerade` on the same interface the LAN reaches the internet.
  *
  * @param c {Client}             an open client
  * @param interfaceName {string} internet-facing interface (e.g. "ether1")
+ * @param opts? {WanOptions}     what the router adopts from the ISP
  * @return {string} the RouterOS id of the (new or existing) DHCP client
  * @throws {Error} kind "routeros" when the interface does not exist
  * @example
  *   mt.setupWan($c, "ether1");
  *   mt.addMasquerade($c, "ether1", "lan to internet");
  */
-export func setupWan(c as Client, interfaceName as string) as string {
-    return setupWanWith($c, $interfaceName, true, true);
-}
-
-/**
- * Like `setupWan`, choosing what the router adopts from the ISP.
- *
- * Decline `addDefaultRoute` for a backup line whose route you manage
- * (`addRouteWithDistance`); decline `usePeerDns` to keep the servers set
- * with `setDnsServers`. Idempotent like `setupWan`: an existing client
- * keeps its settings.
- *
- * @param c {Client}               an open client
- * @param interfaceName {string}   internet-facing interface
- * @param usePeerDns {bool}        true to adopt the ISP's DNS servers
- * @param addDefaultRoute {bool}   true to install the ISP's default route
- * @return {string} the RouterOS id of the (new or existing) DHCP client
- * @throws {Error} kind "routeros" when the interface does not exist
- */
-export func setupWanWith(
-    c as Client,
-    interfaceName as string,
-    usePeerDns as bool,
-    addDefaultRoute as bool) as string {
+export func setupWan(c as Client, interfaceName as string, opts? as WanOptions) as string {
     requiredId($c, INTERFACE_PATH, $interfaceName, "interface");
     def existing as map of string to string init dhcpClientOn($c, $interfaceName);
     if (len($existing) > 0) {
@@ -376,9 +367,31 @@ export func setupWanWith(
         DHCP_CLIENT_PATH,
         {
             "interface": $interfaceName,
-            "use-peer-dns": boolWord($usePeerDns),
-            "add-default-route": boolWord($addDefaultRoute)
+            "use-peer-dns": boolWord($opts.usePeerDns),
+            "add-default-route": boolWord($opts.addDefaultRoute)
         });
+}
+
+/**
+ * `setupWan` with its options as arguments.
+ *
+ * @param c {Client}               an open client
+ * @param interfaceName {string}   internet-facing interface
+ * @param usePeerDns {bool}        true to adopt the ISP's DNS servers
+ * @param addDefaultRoute {bool}   true to install the ISP's default route
+ * @return {string} the RouterOS id of the (new or existing) DHCP client
+ * @throws {Error} as `setupWan`
+ * @deprecated use `setupWan`; removed in 0.10.0
+ */
+export func setupWanWith(
+    c as Client,
+    interfaceName as string,
+    usePeerDns as bool,
+    addDefaultRoute as bool) as string {
+    return setupWan(
+        $c,
+        $interfaceName,
+        WanOptions{usePeerDns: $usePeerDns, addDefaultRoute: $addDefaultRoute});
 }
 
 /**

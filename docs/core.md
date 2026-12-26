@@ -13,21 +13,22 @@ import "@deckyard/routeros/" as mt;
 # TLS (api-ssl), port 8729; the router's certificate is verified
 def c as mt.Client init mt.connectTLS("192.168.88.1", "admin", "secret");
 
-# explicit port and TLS choice
-def cs as mt.Client init mt.connectWith("192.168.88.1", 18729, "admin", "secret", true, false);
+# another port
+def cs as mt.Client init mt.connectTLS("192.168.88.1", "admin", "secret",
+    mt.TLSOptions{port: 18729});
 
 mt.disconnect($c);
 ```
 
 The router must have the `api-ssl` (8729) service enabled under
 `/ip/service`, with a certificate the host can verify for the name or
-address it dials. `connectTLS` and `connectWith` verify it against the
+address it dials. `connectTLS` verifies it against the
 host's trusted roots, which covers a public CA (Let's Encrypt, see
 [certificates.md](certificates.md)). Login works on RouterOS 6.43+ and v7;
 the transport falls back to MD5 challenge-response for older versions.
-`connectWith` rejects a port outside 1-65535 before dialling.
+A port outside 1-65535 is refused before dialling.
 
-### Self-signed or private-CA certificates: `connectTLSWithCA`
+### Self-signed or private-CA certificates: `caPem`
 
 A router certificate from `generateSelfSigned` or from your own CA is not
 in the host's trusted roots, so `connectTLS` fails the handshake with a
@@ -38,10 +39,8 @@ use fs;
 
 # PEM of the private CA, or of the self-signed router certificate itself
 def caPem as string init fs.readString("router-lan.crt");
-def c as mt.Client init mt.connectTLSWithCA("192.168.88.1", "admin", "secret", $caPem);
-
-# the same on an api-ssl port moved off 8729
-def cs as mt.Client init mt.connectWithCA("192.168.88.1", 18729, "admin", "secret", $caPem);
+def c as mt.Client init mt.connectTLS("192.168.88.1", "admin", "secret",
+    mt.TLSOptions{caPem: $caPem});
 ```
 
 The router's certificate is still verified, against `caPem` in place of
@@ -61,14 +60,13 @@ The deck therefore logs in over plain TCP only when asked to:
 
 ```jennifer
 # plain API, port 8728, on a link you trust (a lab network, a cable, a VPN)
-def c as mt.Client init mt.connectWith("192.168.88.1", 8728, "admin", "secret", false, true);
+def c as mt.Client init mt.connect("192.168.88.1", "admin", "secret",
+    mt.ConnectOptions{allowInsecureAuth: true});
 ```
 
-The last argument, `allowInsecureAuth`, is passed on to the `mikrotik`
-options of the same name. Without it (`false`), `connectWith` with `tls`
-false throws `Error{kind: "routeros"}` before dialling, and so does
-`connect`, the plain-TCP shortcut. Prefer turning
-api-ssl on once and connecting with `connectTLS`.
+The option is passed on to the `mikrotik` option of the same name. Without
+it `connect` throws `Error{kind: "routeros"}` before dialling. Prefer
+turning api-ssl on once and connecting with `connectTLS`.
 
 ## Generic verbs
 

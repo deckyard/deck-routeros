@@ -6,15 +6,15 @@ Reference: [cheatsheet](cheatsheet.md#files--backups).
 
 ## Backups
 
-A `.backup` file is a binary snapshot of the whole configuration,
-password hashes and keys included. Encrypt anything that leaves the
-router with `saveBackupWith`, and keep the password: an encrypted backup
-cannot be restored without it. Both save verbs check that
-`<name>.backup` appeared and throw `kind: "routeros"` if not (usually a
-full storage).
+A `.backup` file is a binary snapshot of the whole configuration, password
+hashes and keys included. Encrypt anything that leaves the router with
+the `password` option, and keep the password: an encrypted backup cannot be
+restored without it. Left out, the backup is not encrypted; an empty password
+is refused. `saveBackup` checks that `<name>.backup` appeared and
+throws kind `"routeros"` if not (usually a full storage).
 
 ```jennifer
-mt.saveBackupWith($c, "before-fw-rework", "a strong password");
+mt.saveBackup($c, "before-fw-rework", mt.BackupOptions{password: "a strong password"});
 
 # a daily encrypted backup run by the router (scheduler topic)
 mt.scheduleDaily($c, "nightly-backup", "03:00:00",

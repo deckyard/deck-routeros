@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - IPv6: the stack switch, addresses, neighbor discovery.
 # Spliced into routeros.j via include - not a standalone module.
@@ -187,50 +187,41 @@ export func ipv6AddressesOn(c as Client, interfaceName as string) as list of Ipv
 }
 
 /**
- * Give an interface a static IPv6 address, advertised in RAs.
+ * Options of `addIpv6Address`.
  *
- * Same as `addIpv6AddressWith` with `advertise` true and `eui64` false.
+ * @field advertise {bool} put the prefix in router advertisements, so
+ *        clients on that LAN configure themselves by SLAAC; false for a
+ *        router-to-router link
+ * @field eui64 {bool} derive the host part from the interface MAC, so the
+ *        same call gives every router a stable, distinct address
+ */
+export def struct Ipv6AddressOptions {
+    advertise as bool init true,
+    eui64 as bool init false
+};
+
+/**
+ * Give an interface a static IPv6 address, by default advertised in RAs.
+ *
  * SLAAC works only on a /64, so a LAN wants /64; a router-to-router link
- * can use a longer prefix.
+ * can use a longer prefix and needs no `opts.advertise`.
  *
  * @param c {Client}             an open client
  * @param cidr {string}          address in CIDR form (e.g. "2001:db8:1::1/64")
  * @param interfaceName {string} interface to put it on
+ * @param opts? {Ipv6AddressOptions} how it is announced and numbered
  * @return {string} the RouterOS id of the new address
  * @throws {Error} kind "routeros" when the address is not IPv6 in CIDR
  *                 form, or the interface name is empty or spaced
  * @example
  *   mt.addIpv6Address($c, "2001:db8:1::1/64", "brlan");
+ *   mt.addIpv6Address($c, "2001:db8:1::/64", "brlan", mt.Ipv6AddressOptions{eui64: true});
  */
-export func addIpv6Address(c as Client, cidr as string, interfaceName as string) as string {
-    return addIpv6AddressWith($c, $cidr, $interfaceName, true, false);
-}
-
-/**
- * Give an interface a static IPv6 address, choosing how it is announced.
- *
- * `advertise` puts the prefix in router advertisements, so clients on
- * that LAN configure themselves by SLAAC: true for a client network,
- * false for a router-to-router link. `eui64` derives the host part from
- * the interface MAC, so the same call gives every router a stable,
- * distinct address inside the prefix.
- *
- * @param c {Client}             an open client
- * @param cidr {string}          address in CIDR form
- * @param interfaceName {string} interface to put it on
- * @param advertise {bool}       true to announce the prefix in RAs
- * @param eui64 {bool}           true to derive the host part from the MAC
- * @return {string} the RouterOS id of the new address
- * @throws {Error} kind "routeros" on a bad address or interface name
- * @example
- *   mt.addIpv6AddressWith($c, "2001:db8:1::/64", "brlan", true, true);
- */
-export func addIpv6AddressWith(
+export func addIpv6Address(
     c as Client,
     cidr as string,
     interfaceName as string,
-    advertise as bool,
-    eui64 as bool) as string {
+    opts? as Ipv6AddressOptions) as string {
     ensureIpv6Cidr($cidr);
     ensureName($interfaceName, "interface");
     return add(
@@ -239,9 +230,34 @@ export func addIpv6AddressWith(
         {
             "address": strings.trim($cidr),
             "interface": strings.trim($interfaceName),
-            "advertise": boolWord($advertise),
-            "eui-64": boolWord($eui64)
+            "advertise": boolWord($opts.advertise),
+            "eui-64": boolWord($opts.eui64)
         });
+}
+
+/**
+ * `addIpv6Address` with its options as arguments.
+ *
+ * @param c {Client}             an open client
+ * @param cidr {string}          address in CIDR form
+ * @param interfaceName {string} interface to put it on
+ * @param advertise {bool}       true to announce the prefix in RAs
+ * @param eui64 {bool}           true to derive the host part from the MAC
+ * @return {string} the RouterOS id of the new address
+ * @throws {Error} as `addIpv6Address`
+ * @deprecated use `addIpv6Address`; removed in 0.10.0
+ */
+export func addIpv6AddressWith(
+    c as Client,
+    cidr as string,
+    interfaceName as string,
+    advertise as bool,
+    eui64 as bool) as string {
+    return addIpv6Address(
+        $c,
+        $cidr,
+        $interfaceName,
+        Ipv6AddressOptions{advertise: $advertise, eui64: $eui64});
 }
 
 /**
@@ -250,7 +266,7 @@ export func addIpv6AddressWith(
  * Dynamic addresses (link-local, SLAAC, DHCPv6-PD) are refused; remove
  * what creates them instead. The address is compared by value (letter
  * case and zero compression do not matter). An EUI-64 address is also
- * found by the prefix it was added with (`addIpv6AddressWith` with
+ * found by the prefix it was added with (`addIpv6Address` with
  * `eui64`), since the router stores the computed address.
  *
  * @param c {Client}    an open client

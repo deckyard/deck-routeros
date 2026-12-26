@@ -33,7 +33,7 @@ Enable a server, then add users; a user works on every server its
 mt.addVpnUser($c, "alice", "her password", "any", "field laptop");
 mt.vpnUsers($c);              # list them
 mt.pppActive($c);             # sessions now, any VPN type
-mt.kickPppUser($c, "alice");  # drop a session
+mt.kickPppUser($c, "alice");  # end every session of the login
 ```
 
 ## L2TP/IPsec
@@ -84,9 +84,9 @@ L2TP alone encrypts neither the login nor the traffic.
 `addSstpClient` and `addOvpnClient` set `verify-server-certificate=yes`:
 the server's certificate must chain to a CA in the router's store
 (`importCertificatePem`) and name the server, or the client does not
-connect. `addSstpClientWith` / `addOvpnClientWith` with
-`verifyServerCertificate` false skip the check; anyone on the path can
-then pose as the server and capture the login.
+connect. `mt.VpnClientOptions{verifyServerCertificate: false}` as their
+last argument skips the check; anyone on the path can then pose as the
+server and capture the login.
 
 ## IKEv2 road-warrior
 

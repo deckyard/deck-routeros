@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - infrastructure as code: plan the changes that bring the rows a
 # program owns to a desired state, apply them, undo them on a failure.
@@ -97,8 +97,10 @@ export def struct Plan {
  * @field ok {bool} every change was applied
  * @field done {list of Change} the changes applied, in order (ids filled in)
  * @field undone {list of Change} after a failure, the changes undone
- * @field notUndone {list of Change} after a failure, the changes left in
- *        place: removes, and undo steps that failed themselves
+ * @field notUndone {list of Change} after a failure, the changes that are
+ *        or may be in place: first the failed step itself when its answer
+ *        was lost (not in `done`; an add has no id), then removes and undo
+ *        steps that failed themselves
  * @field errorKind {string} the failure's kind, "" when ok
  * @field errorMessage {string} the failure's message, "" when ok
  */
@@ -208,7 +210,7 @@ export func setSettings(c as Client, path as string, attrs as map of string to s
  *   def p as mt.Plan init mt.plan($c, "iac:", [
  *       mt.Desired{menu: mt.menu(mt.BRIDGE_PATH, "name"), rows: [{"name": "brlan"}]}
  *   ]);
- *   io.print(mt.formatPlan($p));
+ *   io.printf("%s", mt.formatPlan($p));
  */
 export func plan(c as Client, owner as string, desired as list of Desired) as Plan {
     ensureOwner($owner);
@@ -806,7 +808,18 @@ func runPlan(c as Client, p as Plan, rethrow as bool) {
         try {
             $step = applyStep($c, $run, $ch);
         } catch (e) {
-            $result = undoRun($c, $run.done);
+            def reply as string init "";
+            def sent as bool init true;
+            if ($e.kind == "mikrotik") {
+                $reply = $e.reply;
+            } elseif ($e.kind == "net") {
+                $sent = $e.sent;
+            }
+            def lost as list of Change init [];
+            if ($c.session.socket.id != 0 and maybeApplied($e.kind, $reply, $sent)) {
+                $lost[] = $ch;
+            }
+            $result = undoRun($c, $run.done, $lost);
             if ($rethrow) {
                 throw $e;
             }
@@ -871,16 +884,32 @@ func applyStep(c as Client, run as ApplyRun, ch as Change) {
 }
 
 /**
+ * Whether a step that failed may still be in place on the router.
+ *
+ * @param kind {string}  the error kind
+ * @param reply {string} a "mikrotik" error's reply, "" for another kind
+ * @param sent {bool}    a "net" error's `sent` flag, true for another kind
+ * @return {bool} false when the deck or the router (`!trap`) refused it, or
+ *         it was never sent; true when the answer was lost
+ * @internal
+ */
+func maybeApplied(kind as string, reply as string, sent as bool) {
+    return $kind != "routeros" and $reply != "trap" and $sent;
+}
+
+/**
  * Undo applied changes in reverse order.
  *
  * @param c {Client} an open client
  * @param done {list of Change} the applied changes
+ * @param lost {list of Change} the failed step when its answer was lost
  * @return {Applied} done, undone and notUndone filled in, ok false
  * @internal
  */
-func undoRun(c as Client, done as list of Change) {
+func undoRun(c as Client, done as list of Change, lost as list of Change) {
     def result as Applied;
     $result.done = $done;
+    $result.notUndone = $lost;
     for (def ch in lists.reverse($done)) {
         if ($ch.op == "remove") {
             $result.notUndone[] = $ch;

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - static routes.
 # Spliced into routeros.j via include - not a standalone module.
@@ -100,43 +100,60 @@ export func routes(c as Client) as list of Route {
 }
 
 /**
- * Add a static route to a destination network via a next hop.
+ * Options of `addRoute`.
  *
- * @param c {Client}          an open client
- * @param dstAddress {string} destination network in CIDR (e.g. "10.20.0.0/16")
- * @param gateway {string}    next hop: the neighbouring router's IP address,
- *                            or an interface name on point-to-point links
- * @param comment {string}    comment, "" for none
- * @return {string} the RouterOS id of the new route
- * @throws {Error} kind "routeros" on a destination that is not CIDR, an
- *                 empty gateway, or a gateway that is neither an IP address
- *                 nor an interface on the router
- * @example
- *   mt.addRoute($c, "10.20.0.0/16", "192.168.88.254", "to branch office");
+ * @field distance {int} route preference, 1-255; 0 leaves the router's
+ *        default (1)
  */
-export func addRoute(
-    c as Client,
-    dstAddress as string,
-    gateway as string,
-    comment as string) as string {
-    return routeAdd($c, $dstAddress, $gateway, 0, $comment);
-}
+export def struct RouteOptions {
+    distance as int init 0
+};
 
 /**
- * Add a static route with an explicit distance.
+ * Add a static route to a destination network via a next hop.
  *
  * Lower distance wins; RouterOS defaults a static route to 1. A second
  * route to the same destination with a higher distance is a backup that
  * takes over when the preferred one becomes inactive.
  *
  * @param c {Client}          an open client
+ * @param dstAddress {string} destination network in CIDR (e.g. "10.20.0.0/16")
+ * @param gateway {string}    next hop: the neighbouring router's IP address,
+ *                            or an interface name on point-to-point links
+ * @param comment {string}    comment, "" for none
+ * @param opts? {RouteOptions} the distance
+ * @return {string} the RouterOS id of the new route
+ * @throws {Error} kind "routeros" on a destination that is not CIDR, an
+ *                 empty gateway, a gateway that is neither an IP address
+ *                 nor an interface on the router, or a distance outside
+ *                 1-255
+ * @example
+ *   mt.addRoute($c, "10.20.0.0/16", "192.168.88.254", "to branch office");
+ *   mt.addRoute($c, mt.DEFAULT_ROUTE, "198.51.100.1", "backup", mt.RouteOptions{distance: 10});
+ */
+export func addRoute(
+    c as Client,
+    dstAddress as string,
+    gateway as string,
+    comment as string,
+    opts? as RouteOptions) as string {
+    if ($opts.distance != 0) {
+        ensureDistance($opts.distance);
+    }
+    return routeAdd($c, $dstAddress, $gateway, $opts.distance, $comment);
+}
+
+/**
+ * `addRoute` with the distance as an argument.
+ *
+ * @param c {Client}          an open client
  * @param dstAddress {string} destination network in CIDR
  * @param gateway {string}    next hop, IP address or interface name
- * @param distance {int}   route preference, 1-255
+ * @param distance {int}      route preference, 1-255
  * @param comment {string}    comment, "" for none
  * @return {string} the RouterOS id of the new route
- * @throws {Error} kind "routeros" on a distance outside 1-255, or the
- *                 destination and gateway errors of `addRoute`
+ * @throws {Error} as `addRoute`, kind "routeros" also on a distance of 0
+ * @deprecated use `addRoute`; removed in 0.10.0
  */
 export func addRouteWithDistance(
     c as Client,
@@ -145,7 +162,7 @@ export func addRouteWithDistance(
     distance as int,
     comment as string) as string {
     ensureDistance($distance);
-    return routeAdd($c, $dstAddress, $gateway, $distance, $comment);
+    return addRoute($c, $dstAddress, $gateway, $comment, RouteOptions{distance: $distance});
 }
 
 /**

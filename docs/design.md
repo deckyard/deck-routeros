@@ -86,7 +86,9 @@ Out of scope:
 - **Apply order and undo.** Adds, sets and moves in menu order, removes last
   and in reverse menu order. On a failure the applied adds, sets and moves
   are undone in reverse and the original error is rethrown unwrapped
-  (`applyReport` returns it instead). A remove is not undone: re-adding a row
+  (`applyReport` returns it instead). A failed step whose answer was lost
+  may be in place, so it is listed in `notUndone`. A remove is not undone:
+  re-adding a row
   needs its writable properties, which the API does not mark, and in an
   ordered table its position. Moves gather the owned rules of an ordered
   menu before the last desired rule, so rules not owned keep their order.
@@ -101,6 +103,11 @@ Out of scope:
 - **Value semantics.** `Client` is `{session, user, verbose}`, passed first
   to every verb; `setVerbose` returns a copy. `MT_VERBOSE` in the
   environment seeds the verbose flag at connect time.
+- **Options.** A call with optional settings takes one struct as its last
+  parameter (`connectTLS(host, user, password, opts? as TLSOptions)`), whose
+  fields declare their defaults. The `xWith` functions with the settings as
+  arguments are deprecated aliases until 0.10.0. The firewall rule builders
+  (`withSrcAddressList` and the like) build a value and are not options.
 - **One topic, one guide, one example.** Each topic has a guide in
   `docs/`, an example and a cheatsheet section (the L2TP, SSTP and OpenVPN™
   topics share the VPN guide). The guides import the deck as `mt`.
@@ -138,20 +145,19 @@ nothing.
 - `importCertificatePem` moves the private key through a file on the
   router and removes both temporary files also when the import fails.
 - TLS is the way in: `connectTLS` dials api-ssl and verifies the router's
-  certificate against the host's roots; `connectTLSWithCA` and
-  `connectWithCA` pass a PEM through to `mikrotik.withCA`, which
-  verifies against it instead, for self-signed and private-CA routers.
-  `generateSelfSigned` sets the subject alternative name from the common
-  name, because Go's TLS ignores the common name. The plain `api` service (8728) sends the login in the clear
-  on RouterOS 6.43 and later (an MD5 challenge on older routers) and every
-  command after it, so the deck logs in over it only on an explicit
-  `allowInsecureAuth` (`connectWith`'s last argument), the name and meaning
-  of the `mikrotik` option it is passed on to. Without it, `connect` and
-  `connectWith` refuse with kind `"routeros"` before dialling: the deck
-  checks itself rather than relying on `mikrotik`'s own refusal (kind
-  `"mikrotik"`).
-  Home-lab routers often run only `api`, hence the opt-in rather than no
-  plain TCP at all.
+  certificate against the host's roots; `TLSOptions.caPem` is a PEM passed
+  through to `mikrotik.withCA`, which verifies against it instead, for
+  self-signed and private-CA routers. `generateSelfSigned` sets the
+  subject alternative name from the common name, because Go's TLS ignores
+  the common name. The plain `api` service (8728) sends the login in the
+  clear on RouterOS 6.43 and later (an MD5 challenge on older routers) and
+  every command after it, so the deck logs in over it only on an explicit
+  `ConnectOptions.allowInsecureAuth`, the name and meaning of the
+  `mikrotik` option it is passed on to. Without it `connect` refuses with
+  kind `"routeros"` before dialling: the deck checks itself rather than
+  relying on `mikrotik`'s own refusal (kind `"mikrotik"`). Home-lab
+  routers often run only `api`, hence the opt-in rather than no plain TCP
+  at all.
 - Rules the deck appends (service and VPN accept rules) land at the bottom
   of the input chain; on a firewall that drops early they need moving above
   the drop. The guides say so.
@@ -174,7 +180,7 @@ nothing.
   `.proplist`), traps or drops chosen commands and records every sentence,
   so a test asserts what was sent; in its stateful mode `add`, `set`,
   `remove` and `move` change its rows, so a plan, apply and second plan run
-  end to end. About 820 tests in one overlay per
+  end to end. About 840 tests in one overlay per
   topic, run together through `src/routeros_test.j`.
 - `tools/check-extra.sh` checks every `mt.` call in the guides, the README
   and the examples against the code (existence and arity), since the shared
@@ -201,11 +207,11 @@ offline-testable path is validation) are not called from any overlay;
 
 ## Dependencies
 
-- The `@deckyard/mikrotik` deck (`^0.6.0`) for the binary API: its
+- The `@deckyard/mikrotik` deck (`^0.7.0`) for the binary API: its
   `Options.allowInsecureAuth` and `MikrotikError` as a thrown struct.
 - The bundled `ipnet` module.
 - `net.NetError` and the `"net"` kind for transport failures (`jennifer`'s
   M28.65, transport errors have their own kind).
-- Floor `>=0.29.0`, the floor of `@deckyard/mikrotik` 0.6.0, the release
-  with the session and deadline fixes; it also covers the UTF-8 codecs of
-  `encoding.encode` / `decode` and `strings.replicate`.
+- Floor `>=0.31.0`, for optional option structs (`opts? as Options`) and
+  declared field defaults; it is also the floor of `@deckyard/mikrotik`
+  0.7.0.

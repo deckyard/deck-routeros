@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the sstp topic.
 # Spliced into routeros_test.j via include - run with:
@@ -111,4 +111,22 @@ func testEnableSstpServerMovesFirewallPort() {
     def log as list of string init fakeLog($c, $f);
     testing.assertTrue(fakeSaw($log, FIREWALL_PATH + "/set =dst-port=8443"));
     testing.assertFalse(fakeSaw($log, FIREWALL_PATH + "/add"));
+}
+
+func testAddSstpClientOptions() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    addSstpClient($c, "out", "vpn.example.org", "bob", "pw");
+    addSstpClient(
+        $c,
+        "out",
+        "vpn.example.org",
+        "bob",
+        "pw",
+        VpnClientOptions{verifyServerCertificate: false});
+    addSstpClientWith($c, "out", "vpn.example.org", "bob", "pw", false);
+    def adds as list of string init fakeSentences(fakeLog($c, $f), "/interface/sstp-client/add");
+    testing.assertContains($adds[0], "=verify-server-certificate=yes");
+    testing.assertContains($adds[1], "=verify-server-certificate=no");
+    testing.assertEqual($adds[1], $adds[2]);
 }

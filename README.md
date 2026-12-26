@@ -38,16 +38,16 @@ unpack the `src/` subtree of each release archive
 (`deckyard-routeros-<version>.tar.gz`, `deckyard-mikrotik-<version>.tar.gz`)
 there.
 
-Requires Jennifer 0.29.0 or newer, the default `jennifer` binary (the transport
+Requires Jennifer 0.31.0 or newer, the default `jennifer` binary (the transport
 needs `net`; `jennifer-tiny` stubs it) and a router with the `api-ssl` (8729)
 or `api` (8728) service enabled. Login works on RouterOS 6.43+ and v7; the
 transport falls back to MD5 challenge-response for older routers.
 
 `connectTLS` (api-ssl) is the way in; a router with a self-signed or
-private-CA certificate takes `connectTLSWithCA` and the PEM to trust. The plain `api` service, which many
-home-lab routers run, sends the password in clear text, so the deck uses it
-only when asked: `mt.connectWith(host, 8728, user, password, false, true)`,
-the last argument being `allowInsecureAuth`. See [docs/core.md](docs/core.md).
+private-CA certificate takes the PEM to trust as `mt.TLSOptions{caPem: $pem}`.
+The plain `api` service, which many home-lab routers run, sends the password
+in clear text, so the deck uses it only when asked, with `mt.connect` and
+`mt.ConnectOptions{allowInsecureAuth: true}`. See [docs/core.md](docs/core.md).
 
 ## Example
 

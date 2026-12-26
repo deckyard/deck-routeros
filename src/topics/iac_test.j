@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the iac topic.
 # Spliced into routeros_test.j via include - run with:
@@ -380,8 +380,40 @@ func testIacDroppedConnectionNotUndone() {
     testing.assertFalse($report.ok);
     testing.assertEqual(len($report.done), 1);
     testing.assertEqual(len($report.undone), 0);
+    testing.assertEqual(len($report.notUndone), 2);
+    testing.assertEqual($report.notUndone[0].op, "set");
+    testing.assertEqual($report.notUndone[1].op, "add");
+}
+
+# The router got the step but its answer never came: the step may be in place.
+func testIacUnansweredStepIsNotUndone() {
+    def r as FakeRouter init fakeWithRows(fakeRouter(), BRIDGE_PATH, iacBridgeRows());
+    def f as Fake init fakeStart(fakeWithSilence($r, BRIDGE_PATH + "/set"));
+    def c as Client init fakeClient($f);
+    def p as Plan init plan(
+        $c,
+        "iac:",
+        [Desired{menu: menu(BRIDGE_PATH, "name"), rows: [{"name": "brlan", "mtu": "9000"}]}]);
+    net.setIdleTimeout($c.session.socket, 200);
+    def report as Applied init applyReport($c, $p);
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSaw($log, BRIDGE_PATH + "/set"));
+    testing.assertFalse($report.ok);
+    testing.assertEqual($report.errorKind, "timeout");
+    testing.assertEqual(len($report.done), 0);
     testing.assertEqual(len($report.notUndone), 1);
-    testing.assertEqual($report.notUndone[0].op, "add");
+    testing.assertEqual($report.notUndone[0].op, "set");
+    testing.assertEqual($report.notUndone[0].key, "brlan");
+}
+
+func testIacMaybeApplied() {
+    testing.assertFalse(maybeApplied("mikrotik", "trap", true));
+    testing.assertFalse(maybeApplied("routeros", "", true));
+    testing.assertFalse(maybeApplied("net", "", false));
+    testing.assertTrue(maybeApplied("net", "", true));
+    testing.assertTrue(maybeApplied("timeout", "", true));
+    testing.assertTrue(maybeApplied("closed", "", true));
+    testing.assertTrue(maybeApplied("mikrotik", "fatal", true));
 }
 
 func testIacFormatPlanRedacts() {

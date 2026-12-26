@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - certificates: TLS for the router's own services.
 # Spliced into routeros.j via include - not a standalone module.
@@ -87,7 +87,7 @@ export func expiringCertificates(c as Client, withinDays as int) as list of Cert
  * Create and sign a self-signed certificate on the router.
  *
  * Suits LAN-only services (api-ssl, WebFig) whose clients trust it
- * manually (`connectTLSWithCA` with the certificate's PEM). The router
+ * manually (`connectTLS` with the certificate's PEM as `caPem`). The router
  * generates the key while signing, which blocks for a few seconds. Key
  * usage is digital-signature, key-encipherment, tls-server. `commonName`
  * also goes into the subject alternative name (`IP:` for an address,
@@ -129,7 +129,7 @@ export func generateSelfSigned(
         CERTIFICATE_PATH,
         {
             "name": $name,
-            "common-name": $commonName,
+            "common-name": strings.trim($commonName),
             "subject-alt-name": subjectAltNameFor($commonName),
             "days-valid": convert.toString($days),
             "key-usage": "digital-signature,key-encipherment,tls-server"
@@ -277,11 +277,7 @@ export func assignServiceCertificate(
             strings.join(SSL_SERVICES, ", "));
     }
     requiredId($c, CERTIFICATE_PATH, $certName, "certificate");
-    set(
-        $c,
-        SERVICE_PATH,
-        requiredId($c, SERVICE_PATH, $serviceName, "service"),
-        {"certificate": $certName});
+    set($c, SERVICE_PATH, requiredServiceId($c, $serviceName), {"certificate": $certName});
 }
 
 /**

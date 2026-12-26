@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - OpenVPN remote-access server and dial-out clients.
 # Spliced into routeros.j via include - not a standalone module.
@@ -116,20 +116,20 @@ export func ovpnClients(c as Client) as list of OvpnClient {
 }
 
 /**
- * Dial out to a remote OpenVPN server, verifying its certificate.
+ * Dial out to a remote OpenVPN server, by default verifying its certificate.
  *
  * The client is created with `verify-server-certificate=yes`: the
  * server's certificate must chain to a CA in this router's certificate
  * store (`importCertificatePem`) and name `serverAddress`, otherwise the
- * client does not connect. For a server you cannot verify, use
- * `addOvpnClientWith` with `verifyServerCertificate` false. When a client of
- * that name exists, its id is returned and nothing is changed.
+ * client does not connect; `opts` can turn that off. When a client of that
+ * name exists, its id is returned and nothing is changed.
  *
  * @param c {Client} an open client
  * @param name {string} client interface name
  * @param serverAddress {string} server address or DNS name
  * @param user {string} login on the server
  * @param password {string} password for that login
+ * @param opts? {VpnClientOptions} whether to verify the certificate
  * @return {string} the RouterOS id of the new or existing client
  * @throws {Error} kind "routeros" on an empty or spaced name or user, an
  *         empty password, or an empty or spaced server address
@@ -139,36 +139,8 @@ export func addOvpnClient(
     name as string,
     serverAddress as string,
     user as string,
-    password as string) as string {
-    return addOvpnClientWith($c, $name, $serverAddress, $user, $password, true);
-}
-
-/**
- * Dial out to a remote OpenVPN server, choosing whether to verify its
- * certificate.
- *
- * Without verification anyone on the path can pose as the server and
- * capture the login exchange; turn it off only on a link you trust. When
- * a client of that name exists, its id is returned and nothing is
- * changed.
- *
- * @param c {Client} an open client
- * @param name {string} client interface name
- * @param serverAddress {string} server address or DNS name
- * @param user {string} login on the server
- * @param password {string} password for that login
- * @param verifyServerCertificate {bool} check the server's certificate
- *        against the router's store
- * @return {string} the RouterOS id of the new or existing client
- * @throws {Error} kind "routeros" as `addOvpnClient`
- */
-export func addOvpnClientWith(
-    c as Client,
-    name as string,
-    serverAddress as string,
-    user as string,
     password as string,
-    verifyServerCertificate as bool) as string {
+    opts? as VpnClientOptions) as string {
     return vpnClientAdd(
         $c,
         OVPN_CLIENT_PATH,
@@ -177,7 +149,36 @@ export func addOvpnClientWith(
         $serverAddress,
         $user,
         $password,
-        verifyServerExtra($verifyServerCertificate));
+        verifyServerExtra($opts.verifyServerCertificate));
+}
+
+/**
+ * `addOvpnClient` with its option as an argument.
+ *
+ * @param c {Client} an open client
+ * @param name {string} client interface name
+ * @param serverAddress {string} server address or DNS name
+ * @param user {string} login on the server
+ * @param password {string} password for that login
+ * @param verifyServerCertificate {bool} check the server's certificate
+ * @return {string} the RouterOS id of the new or existing client
+ * @throws {Error} as `addOvpnClient`
+ * @deprecated use `addOvpnClient`; removed in 0.10.0
+ */
+export func addOvpnClientWith(
+    c as Client,
+    name as string,
+    serverAddress as string,
+    user as string,
+    password as string,
+    verifyServerCertificate as bool) as string {
+    return addOvpnClient(
+        $c,
+        $name,
+        $serverAddress,
+        $user,
+        $password,
+        VpnClientOptions{verifyServerCertificate: $verifyServerCertificate});
 }
 
 /**

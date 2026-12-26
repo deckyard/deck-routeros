@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - white-box tests for the files topic.
 # Spliced into routeros_test.j via include - run with:
@@ -79,4 +79,35 @@ func testFilesListSkipsContents() {
     def log as list of string init fakeLog($c, $f);
     testing.assertEqual(len($got), 1);
     testing.assertTrue(fakeSaw($log, "/file/print =.proplist=name,type,size,creation-time"));
+}
+
+func testSaveBackupOptions() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        FILE_PATH,
+        [{".id": "*1", "name": "n.backup"}]));
+    def c as Client init fakeClient($f);
+    saveBackup($c, "n");
+    saveBackup($c, "n", BackupOptions{password: "pw"});
+    saveBackupWith($c, "n", "pw");
+    saveBackup($c, "n", BackupOptions{});
+    def saves as list of string init fakeSentences(fakeLog($c, $f), "/system/backup/save");
+    testing.assertFalse(strings.contains($saves[0], "=password="));
+    testing.assertContains($saves[1], "=password=pw");
+    testing.assertEqual($saves[1], $saves[2]);
+    testing.assertEqual($saves[3], $saves[0]);
+}
+
+func failSaveBackupBlankPassword() {
+    saveBackup(offlineClient(), "n", BackupOptions{password: "  "});
+}
+
+# An empty password (an unset variable) must not save an unencrypted backup.
+func failSaveBackupUnsetPassword() {
+    saveBackup(offlineClient(), "n", BackupOptions{password: ""});
+}
+
+func testSaveBackupRefusesABlankPassword() {
+    testing.assertThrows("failSaveBackupBlankPassword", "routeros");
+    testing.assertThrows("failSaveBackupUnsetPassword", "routeros");
 }

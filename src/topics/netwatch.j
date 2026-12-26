@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - netwatch: the router keeps an eye on hosts for you.
 # Spliced into routeros.j via include - not a standalone module.
@@ -53,43 +53,62 @@ export func netwatchHosts(c as Client) as list of NetwatchHost {
 }
 
 /**
- * Start watching a host at the router's default probe interval.
+ * Options of `watchHost`.
+ *
+ * @field interval {string} time between probes: "10s", "1m", combined
+ *        "1m30s", or "HH:MM:SS"; "" for the router's default
+ */
+export def struct WatchOptions {
+    interval as string init ""
+};
+
+/**
+ * Start watching a host, by default at the router's probe interval.
  *
  * Idempotent: when the host is already watched, the existing entry's id
- * is returned and the entry is left unchanged.
+ * is returned and the entry is left unchanged, its interval too.
  *
  * @param c {Client} an open client
  * @param host {string} address to watch, e.g. "192.168.88.50"
  * @param comment {string} free-text note, "" for none
+ * @param opts? {WatchOptions} the probe interval
  * @return {string} the RouterOS id of the new or existing entry
- * @throws {Error} kind "routeros" on an empty host or one containing spaces
+ * @throws {Error} kind "routeros" on a bad interval, an empty host or one
+ *                 containing spaces
  * @example
  *   mt.watchHost($c, "192.168.88.50", "printer");
+ *   mt.watchHost($c, "192.168.88.10", "file server", mt.WatchOptions{interval: "10s"});
  */
-export func watchHost(c as Client, host as string, comment as string) as string {
-    return netwatchAdd($c, $host, "", "", "", $comment);
+export func watchHost(
+    c as Client,
+    host as string,
+    comment as string,
+    opts? as WatchOptions) as string {
+    def every as string init strings.trim($opts.interval);
+    if ($opts.interval != "") {
+        ensureSchedulerInterval($every);
+    }
+    return netwatchAdd($c, $host, $every, "", "", $comment);
 }
 
 /**
- * Start watching a host, probing every `interval`.
- *
- * Idempotent like `watchHost`: an existing entry keeps its interval.
+ * `watchHost` with the interval as an argument.
  *
  * @param c {Client} an open client
  * @param host {string} address to watch
- * @param interval {string} "10s", "1m", "5m", combined "1m30s", or "HH:MM:SS"
+ * @param interval {string} the probe interval
  * @param comment {string} free-text note, "" for none
  * @return {string} the RouterOS id of the new or existing entry
- * @throws {Error} kind "routeros" on a bad host or interval
+ * @throws {Error} as `watchHost`, kind "routeros" also on an empty interval
+ * @deprecated use `watchHost`; removed in 0.10.0
  */
 export func watchHostWith(
     c as Client,
     host as string,
     interval as string,
     comment as string) as string {
-    def every as string init strings.trim($interval);
-    ensureSchedulerInterval($every);
-    return netwatchAdd($c, $host, $every, "", "", $comment);
+    ensureSchedulerInterval(strings.trim($interval));
+    return watchHost($c, $host, $comment, WatchOptions{interval: $interval});
 }
 
 /**

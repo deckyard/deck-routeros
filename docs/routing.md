@@ -29,7 +29,8 @@ is reachable; the distance-10 route takes over when it is not:
 
 ```jennifer
 mt.addDefaultRoute($c, "203.0.113.1", "primary isp");
-mt.addRouteWithDistance($c, "0.0.0.0/0", "198.51.100.1", 10, "backup isp");
+mt.addRoute($c, mt.DEFAULT_ROUTE, "198.51.100.1", "backup isp",
+    mt.RouteOptions{distance: 10});
 ```
 
 The table without dynamic routes:
@@ -79,9 +80,10 @@ for the source. Both are idempotent by source and table.
   feed it fails with kind `"limit"` (the reply cap); the per-destination
   verbs above keep working there.
 - `/ip/route` holds IPv4 only: `addRoute` refuses an IPv6 destination.
-- A WAN set up through [dhcp.md](dhcp.md) or [ppp.md](ppp.md) installs
-  its own dynamic default route. Either let it, or pass
-  `addDefaultRoute = false` to `setupWanWith` and add the route here.
+- A WAN set up through [dhcp.md](dhcp.md) or [ppp.md](ppp.md) installs its
+  own dynamic default route. Either let it, or pass
+  `mt.WanOptions{addDefaultRoute: false}` to `setupWan` and add the route
+  here.
 - Distance failover reacts to the gateway becoming unreachable (ARP),
   not to a broken upstream. RouterOS's `check-gateway` and recursive
   routes are reachable through the generic verbs.

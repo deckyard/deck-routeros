@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.29.0
+# pragma-jennifer-version: >=0.31.0
 
 # routeros - diagnostics: ping, traceroute, bandwidth test, fetch, e-mail.
 # Spliced into routeros.j via include - not a standalone module.
@@ -95,46 +95,56 @@ export def struct BandwidthResult {
 };
 
 /**
- * Ping a host from the router with 4 probes.
+ * Options of `ping`.
  *
- * Answers whether the router, not your host, reaches the target.
- *
- * @param c {Client} an open client
- * @param host {string} IP address or DNS name
- * @return {PingResult} the summary; check `reachable` first
- * @throws {Error} kind "routeros" on an empty host or one with spaces,
- *         kind "mikrotik" when the router cannot try (e.g. bad DNS name)
- * @example
- *   def p as mt.PingResult init mt.ping($c, "1.1.1.1");
- *   if (not $p.reachable) { io.printf("uplink down!\n"); }
+ * @field count {int} probes to send, 1-100
  */
-export func ping(c as Client, host as string) as PingResult {
-    return pingWith($c, $host, 4);
-}
+export def struct PingOptions {
+    count as int init 4
+};
 
 /**
- * Ping a host from the router with a chosen probe count.
+ * Ping a host from the router, by default with 4 probes.
  *
- * The count is always sent, because an unbounded RouterOS ping never
- * returns.
+ * Answers whether the router, not your host, reaches the target. A count
+ * is always sent, because an unbounded RouterOS ping never returns.
  *
  * @param c {Client} an open client
  * @param host {string} IP address or DNS name
- * @param count {int} probes to send, 1-100
- * @return {PingResult} the summary
- * @throws {Error} kind "routeros" on an empty host or a count outside 1-100
+ * @param opts? {PingOptions} the number of probes
+ * @return {PingResult} the summary; check `reachable` first
+ * @throws {Error} kind "routeros" on an empty host, one with spaces or a
+ *         count outside 1-100, kind "mikrotik" when the router cannot try
+ *         (e.g. bad DNS name)
+ * @example
+ *   def p as mt.PingResult init mt.ping($c, "1.1.1.1", mt.PingOptions{count: 10});
+ *   if (not $p.reachable) { io.printf("uplink down!\n"); }
  */
-export func pingWith(c as Client, host as string, count as int) as PingResult {
+export func ping(c as Client, host as string, opts? as PingOptions) as PingResult {
     def target as string init strings.trim($host);
     ensureHost($target);
-    if ($count < 1 or $count > 100) {
+    if ($opts.count < 1 or $opts.count > 100) {
         raiseError("the ping count must be between 1 and 100");
     }
     def rows as list of map of string to string init apiTalk(
         $c,
         PING_COMMAND,
-        {"address": $target, "count": convert.toString($count)});
+        {"address": $target, "count": convert.toString($opts.count)});
     return pingResultFromRow(mergeRows($rows));
+}
+
+/**
+ * `ping` with the count as an argument.
+ *
+ * @param c {Client} an open client
+ * @param host {string} IP address or DNS name
+ * @param count {int} probes to send, 1-100
+ * @return {PingResult} the summary
+ * @throws {Error} as `ping`
+ * @deprecated use `ping`; removed in 0.10.0
+ */
+export func pingWith(c as Client, host as string, count as int) as PingResult {
+    return ping($c, $host, PingOptions{count: $count});
 }
 
 /**
@@ -151,19 +161,31 @@ export func isReachable(c as Client, host as string) as bool {
 }
 
 /**
+ * Options of `bandwidthTest`.
+ *
+ * @field user {string}     user name on the btest server, "" to omit
+ * @field password {string} password on the btest server, "" to omit
+ */
+export def struct BandwidthOptions {
+    user as string init "",
+    password as string init ""
+};
+
+/**
  * Measure throughput between the router and a btest server.
  *
  * The target must run a bandwidth-test server: another MikroTik
  * ("/tool/bandwidth-server") or MikroTik's btest tool. The test
  * saturates the link and loads both CPUs while it runs; do not run it
  * on a production uplink during business hours. For a server that
- * needs credentials use `bandwidthTestWith`.
+ * needs credentials set them in `opts`.
  *
  * @param c {Client} an open client
  * @param host {string} btest server
  * @param seconds {int} test duration, 1-300
  * @param direction {string} "receive" (to the router), "transmit" (from
  *        it) or "both"
+ * @param opts? {BandwidthOptions} the login on the btest server
  * @return {BandwidthResult} the measured rates
  * @throws {Error} kind "routeros" on a bad host, duration or direction,
  *         kind "mikrotik" when the server is unreachable or refuses
@@ -172,12 +194,13 @@ export func bandwidthTest(
     c as Client,
     host as string,
     seconds as int,
-    direction as string) as BandwidthResult {
-    return bandwidthRun($c, $host, $seconds, $direction, "", "");
+    direction as string,
+    opts? as BandwidthOptions) as BandwidthResult {
+    return bandwidthRun($c, $host, $seconds, $direction, $opts.user, $opts.password);
 }
 
 /**
- * Run `bandwidthTest` with credentials for the btest server.
+ * `bandwidthTest` with the credentials as arguments.
  *
  * @param c {Client} an open client
  * @param host {string} btest server
@@ -186,9 +209,8 @@ export func bandwidthTest(
  * @param user {string} user name on the btest server, "" to omit
  * @param password {string} password on the btest server, "" to omit
  * @return {BandwidthResult} the measured rates
- * @throws {Error} kind "routeros" on a bad host, duration or direction,
- *         kind "mikrotik" when the server is unreachable or refuses the
- *         credentials
+ * @throws {Error} as `bandwidthTest`
+ * @deprecated use `bandwidthTest`; removed in 0.10.0
  */
 export func bandwidthTestWith(
     c as Client,
@@ -197,7 +219,12 @@ export func bandwidthTestWith(
     direction as string,
     user as string,
     password as string) as BandwidthResult {
-    return bandwidthRun($c, $host, $seconds, $direction, $user, $password);
+    return bandwidthTest(
+        $c,
+        $host,
+        $seconds,
+        $direction,
+        BandwidthOptions{user: $user, password: $password});
 }
 
 /**
@@ -425,34 +452,20 @@ export func downloadFile(c as Client, url as string, fileName as string) as Fetc
 }
 
 /**
- * Configure the router's outgoing e-mail (SMTP) settings, leaving the
- * TLS mode as it is.
+ * Options of `configureEmail`.
  *
- * Afterwards `sendEmail` and RouterOS scripts can send mail. Same as
- * `configureEmailWith` with tls "".
- *
- * @param c {Client} an open client
- * @param server {string} SMTP server, DNS name or IP
- * @param port {int} SMTP port, e.g. 587
- * @param from {string} From: address
- * @param user {string} SMTP login, "" for an open relay
- * @param password {string} SMTP password, "" when no auth; write-only
- * @throws {Error} kind "routeros" on a bad server or port
+ * @field tls {string} an EMAIL_TLS_* constant, or "" to leave the router's
+ *        mode unchanged
  */
-export func configureEmail(
-    c as Client,
-    server as string,
-    port as int,
-    from as string,
-    user as string,
-    password as string) as null {
-    configureEmailWith($c, $server, $port, $from, $user, $password, "");
-}
+export def struct EmailOptions {
+    tls as string init ""
+};
 
 /**
- * Configure outgoing e-mail with a transport security mode.
+ * Configure the router's outgoing e-mail (SMTP) settings.
  *
- * Most relays (Gmail, Office 365) want `EMAIL_TLS_STARTTLS` on port 587;
+ * Afterwards `sendEmail` and RouterOS scripts can send mail. Most relays
+ * (Gmail, Office 365) want `EMAIL_TLS_STARTTLS` on port 587;
  * `EMAIL_TLS_IMPLICIT` is port 465, `EMAIL_TLS_NONE` plain SMTP for an
  * internal relay. The password is stored write-only; `emailSettings`
  * never returns it. An empty `user` or `password` is not sent, so the
@@ -469,26 +482,26 @@ export func configureEmail(
  * @param from {string} From: address
  * @param user {string} SMTP login, "" for an open relay
  * @param password {string} SMTP password, "" when no auth
- * @param tls {string} an EMAIL_TLS_* constant, or "" to leave it unchanged
+ * @param opts? {EmailOptions} the TLS mode; left out, it stays as it is
  * @throws {Error} kind "routeros" on an empty or spaced server, a bad
  *         port, or an unknown tls mode
  * @example
- *   mt.configureEmailWith($c, "smtp.example.org", 587,
+ *   mt.configureEmail($c, "smtp.example.org", 587,
  *       "[MikroTik gw1] <router@example.org>", "router", "secret",
- *       mt.EMAIL_TLS_STARTTLS);
+ *       mt.EmailOptions{tls: mt.EMAIL_TLS_STARTTLS});
  */
-export func configureEmailWith(
+export func configureEmail(
     c as Client,
     server as string,
     port as int,
     from as string,
     user as string,
     password as string,
-    tls as string) as null {
+    opts? as EmailOptions) as null {
     def host as string init strings.trim($server);
     ensureHost($host);
     ensurePort($port);
-    def mode as string init strings.trim($tls);
+    def mode as string init strings.trim($opts.tls);
     if ($mode != "") {
         ensureEmailTls($mode);
     }
@@ -505,6 +518,30 @@ export func configureEmailWith(
         $attrs[$names["tls"]] = emailTlsWord($mode, $names["tls"]);
     }
     apiRun($c, EMAIL_PATH + "/set", $attrs);
+}
+
+/**
+ * `configureEmail` with the TLS mode as an argument.
+ *
+ * @param c {Client} an open client
+ * @param server {string} SMTP server, DNS name or IP
+ * @param port {int} SMTP port
+ * @param from {string} From: address
+ * @param user {string} SMTP login, "" for an open relay
+ * @param password {string} SMTP password, "" when no auth
+ * @param tls {string} an EMAIL_TLS_* constant, or "" to leave it unchanged
+ * @throws {Error} as `configureEmail`
+ * @deprecated use `configureEmail`; removed in 0.10.0
+ */
+export func configureEmailWith(
+    c as Client,
+    server as string,
+    port as int,
+    from as string,
+    user as string,
+    password as string,
+    tls as string) as null {
+    configureEmail($c, $server, $port, $from, $user, $password, EmailOptions{tls: $tls});
 }
 
 /**

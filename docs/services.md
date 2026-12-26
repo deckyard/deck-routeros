@@ -38,6 +38,9 @@ for (def s in $svcs) {
   and check that winbox or ssh works first.
 - `restrictService` applies to new connections. The current session
   survives a mistake, so test a fresh connection before logging out.
+- RouterOS 7.19 and later list open connections and the ports of other
+  features in `/ip/service` as dynamic entries. The deck leaves them out;
+  `getAll($c, SERVICE_PATH)` returns them.
 - `invalid` true (typically `api-ssl` or `www-ssl` without a
   certificate) means enabled but not listening. Fix it with
   `assignServiceCertificate` ([certificates.md](certificates.md)).
