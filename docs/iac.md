@@ -65,6 +65,11 @@ adding the prefix to its comment, or remove it.
   back as `1d00:00:00` in some menus): a property that shows up as a set on
   every run is written differently from how the router prints it. Copy the
   value from `getAll`.
+- **Write-only secrets are set on every apply.** The router does not send
+  a `/user` password back, nor any secret when the API user lacks the
+  `sensitive` policy. Such a property cannot be compared: every plan holds
+  a set for it, shown as `(was unknown)`. Leave it out of the desired row
+  to manage the rest of the row without it.
 - **Menus come in dependency order**: list a bridge before its ports. Adds,
   sets and moves follow the menu order, removes the reverse order (ports
   before their bridge).
@@ -108,8 +113,16 @@ is removed, a set restores the old values, a move goes back) and throws the
 original error unchanged. `applyReport` returns an `Applied` instead:
 `done`, `undone`, `notUndone`, and the error's kind and message.
 
-- A remove cannot be undone, so removes come last. A run that fails among
-  the removes leaves the earlier removes done (`notUndone`).
+- A remove cannot be undone, so removes come last. Once one was applied, a
+  failure undoes nothing: taking the adds back would leave neither the old
+  rows nor their replacements. The applied changes are all in `notUndone`,
+  and the next `plan` holds the removes still due.
+- A set of a write-only secret cannot be undone either, as the old value is
+  unknown. The undo restores the row's other properties and leaves the
+  secret at its new value; the change is listed in `notUndone`, its
+  `blind` names the properties.
+- A cancelled task gets `"cancelled"` from `apply` and `applyReport`; the
+  cancel closes the session, so nothing is undone.
 - A connection lost during the apply also loses the undo; the steps sent
   before stay applied and are listed in `notUndone`.
 - A step whose answer was lost (a timeout, a dropped connection) may be in
@@ -128,7 +141,8 @@ router. See [files.md](files.md) for backups.
 
 ## Drift checks
 
-A plan without changes means the router matches the desired state. A
+A plan without changes means the router matches the desired state (a
+desired state with a write-only secret never gets there). A
 scheduled check needs no write access beyond reading:
 
 ```jennifer

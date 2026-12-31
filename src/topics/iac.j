@@ -58,6 +58,9 @@ export def struct Desired {
  *        their values before; move (once applied): "before", the id of the
  *        row it stood before ("" for the end of the table)
  * @field beforeKey {string} move: the key of the row it goes before
+ * @field blind {list of string} set: the secret properties in `attrs` whose
+ *        old value the router did not send (a user's password); an undo
+ *        cannot restore them
  */
 export def struct Change {
     op as string,
@@ -67,7 +70,8 @@ export def struct Change {
     id as string,
     attrs as map of string to string,
     old as map of string to string,
-    beforeKey as string
+    beforeKey as string,
+    blind as list of string init []
 };
 
 /**
@@ -99,8 +103,9 @@ export def struct Plan {
  * @field undone {list of Change} after a failure, the changes undone
  * @field notUndone {list of Change} after a failure, the changes that are
  *        or may be in place: first the failed step itself when its answer
- *        was lost (not in `done`; an add has no id), then removes and undo
- *        steps that failed themselves
+ *        was lost (not in `done`; an add has no id), then every applied
+ *        change when a remove was among them, else undo steps that failed
+ *        and sets with a secret whose old value is unknown (`blind`)
  * @field errorKind {string} the failure's kind, "" when ok
  * @field errorMessage {string} the failure's message, "" when ok
  */
@@ -192,6 +197,8 @@ export func setSettings(c as Client, path as string, attrs as map of string to s
  * rows by the menu's key: a desired row without a match is added, an owned
  * row without one is removed, and a matched row gets a set of the
  * properties that differ ("yes"/"true" and "no"/"false" count as equal).
+ * A secret the router does not send back (a user's password) always counts
+ * as different, so it is set on every apply.
  * Rows the owner does not own are never changed. Every desired row's
  * comment is written as `owner` plus its own comment, which is the key in
  * a menu keyed by comment.
@@ -276,8 +283,10 @@ export func plan(c as Client, owner as string, desired as list of Desired) as Pl
  * Adds, sets, moves and removes are sent in the plan's order. When one
  * fails, the applied changes are undone in reverse (an add is removed, a
  * set restores the old values, a move goes back) and the original error is
- * thrown unchanged. A remove cannot be undone; removes come last for that
- * reason. Use `applyReport` to see what was undone.
+ * thrown unchanged. A secret whose old value the router did not send keeps
+ * its new value. A remove cannot be undone, so removes come last; once one
+ * was applied, nothing is undone and the next `plan` finishes the job. Use
+ * `applyReport` to see what was undone.
  *
  * The plan is applied against the ids it was made from: a router changed
  * in between makes a step fail, which rolls back.
@@ -286,7 +295,8 @@ export func plan(c as Client, owner as string, desired as list of Desired) as Pl
  * @param p {Plan}   a plan from `plan`
  * @return {list of Change} the applied changes, ids filled in
  * @throws {Error} kind "routeros" for a plan with conflicts (nothing is
- *                 sent); otherwise the failing step's error, after the undo
+ *                 sent); "cancelled" when the task was cancelled, without an
+ *                 undo; otherwise the failing step's error, after the undo
  */
 export func apply(c as Client, p as Plan) as list of Change {
     def result as Applied init runPlan($c, $p, true);
@@ -299,7 +309,8 @@ export func apply(c as Client, p as Plan) as list of Change {
  * @param c {Client} an open client
  * @param p {Plan}   a plan from `plan`
  * @return {Applied} what was applied, undone and left in place
- * @throws {Error} kind "routeros" for a plan with conflicts (nothing is sent)
+ * @throws {Error} kind "routeros" for a plan with conflicts (nothing is
+ *                 sent); "cancelled" when the task was cancelled
  */
 export func applyReport(c as Client, p as Plan) as Applied {
     return runPlan($c, $p, false);
@@ -309,7 +320,8 @@ export func applyReport(c as Client, p as Plan) as Applied {
  * Render a plan for a person, one change per line.
  *
  * `+` add, `~` set (new value, then the old one), `>` move, `-` remove,
- * `!` conflict. Secret values are redacted as in verbose logging.
+ * `!` conflict. Secret values are redacted as in verbose logging; the old
+ * value of a secret the router did not send is shown as `unknown`.
  *
  * @param p {Plan} a plan
  * @return {string} the lines, each ending in "\n"; "" for an empty plan
@@ -350,8 +362,11 @@ func setText(ch as Change) {
     def command as string init $ch.path + "/set";
     def parts as list of string init [];
     for (def k in lists.sort(maps.keys($ch.attrs))) {
-        $parts[] = $k + "=" + loggedValueFor($command, $k, $ch.attrs[$k]) +
-            " (was " + loggedValueFor($command, $k, rowValue($ch.old, $k)) + ")";
+        def was as string init "unknown";
+        if (not lists.contains($ch.blind, $k)) {
+            $was = loggedValueFor($command, $k, rowValue($ch.old, $k));
+        }
+        $parts[] = $k + "=" + loggedValueFor($command, $k, $ch.attrs[$k]) + " (was " + $was + ")";
     }
     return strings.join($parts, ", ");
 }
@@ -520,7 +535,7 @@ func singleChange(d as Desired, rows as list of map of string to string) {
     if (len($rows) > 0) {
         $current = $rows[0];
     }
-    def ch as Change init changedAttrs($d.rows[0], $current);
+    def ch as Change init changedAttrs($d.menu.path, $d.rows[0], $current);
     if (len($ch.attrs) > 0) {
         $ch.op = "set";
         $ch.path = $d.menu.path;
@@ -531,18 +546,26 @@ func singleChange(d as Desired, rows as list of map of string to string) {
 /**
  * The properties of `want` whose value differs in `have`.
  *
+ * @param path {string} the menu path, which decides what is a secret
  * @param want {map of string to string} the desired row
  * @param have {map of string to string} the router's row
- * @return {Change} attrs: the new values; old: the current ones
+ * @return {Change} attrs: the new values; old: the current ones; blind: the
+ *         secrets `have` does not carry
  * @internal
  */
-func changedAttrs(want as map of string to string, have as map of string to string) {
+func changedAttrs(
+    path as string,
+    want as map of string to string,
+    have as map of string to string) {
     def ch as Change;
     for (def k in lists.sort(maps.keys($want))) {
         def now as string init rowValue($have, $k);
         if (not sameValue($want[$k], $now)) {
             $ch.attrs[$k] = $want[$k];
             $ch.old[$k] = $now;
+            if (not maps.has($have, $k) and isSecretFor($path + "/set", $k)) {
+                $ch.blind[] = $k;
+            }
         }
     }
     return $ch;
@@ -651,7 +674,7 @@ func diffMenu(owner as string, d as Desired, rows as list of map of string to st
         if (maps.has($owned, $key)) {
             def have as map of string to string init $owned[$key];
             $p.ids[$m.path + "\n" + $key] = rowValue($have, ".id");
-            def ch as Change init changedAttrs($want, $have);
+            def ch as Change init changedAttrs($m.path, $want, $have);
             if (len($ch.attrs) > 0) {
                 $ch.op = "set";
                 $ch.path = $m.path;
@@ -808,12 +831,17 @@ func runPlan(c as Client, p as Plan, rethrow as bool) {
         try {
             $step = applyStep($c, $run, $ch);
         } catch (e) {
+            if ($e.kind == "cancelled") {
+                # The session is closed under the cancelled exchange: no undo.
+                throw $e;
+            }
             def reply as string init "";
             def sent as bool init true;
             if ($e.kind == "mikrotik") {
                 $reply = $e.reply;
             } elseif ($e.kind == "net") {
-                $sent = $e.sent;
+                # A failed read comes after the whole command was written.
+                $sent = $e.sent or $e.op == "read";
             }
             def lost as list of Change init [];
             if ($c.session.socket.id != 0 and maybeApplied($e.kind, $reply, $sent)) {
@@ -900,33 +928,65 @@ func maybeApplied(kind as string, reply as string, sent as bool) {
 /**
  * Undo applied changes in reverse order.
  *
+ * With a remove among them (or lost, so perhaps in place) nothing is undone:
+ * taking the adds back would leave neither the removed rows nor the ones
+ * that replace them.
+ *
  * @param c {Client} an open client
  * @param done {list of Change} the applied changes
  * @param lost {list of Change} the failed step when its answer was lost
  * @return {Applied} done, undone and notUndone filled in, ok false
+ * @throws {Error} kind "cancelled" when the task is cancelled meanwhile
  * @internal
  */
 func undoRun(c as Client, done as list of Change, lost as list of Change) {
     def result as Applied;
     $result.done = $done;
     $result.notUndone = $lost;
+    if (hasRemove($done) or hasRemove($lost)) {
+        $result.notUndone = lists.concat($lost, lists.reverse($done));
+        return $result;
+    }
     for (def ch in lists.reverse($done)) {
-        if ($ch.op == "remove") {
+        try {
+            undoStep($c, $ch);
+        } catch (e) {
+            if ($e.kind == "cancelled") {
+                throw $e;
+            }
             $result.notUndone[] = $ch;
             continue;
         }
-        try {
-            undoStep($c, $ch);
-            $result.undone[] = $ch;
-        } catch (e) {
+        if (len($ch.blind) > 0) {
             $result.notUndone[] = $ch;
+        } else {
+            $result.undone[] = $ch;
         }
     }
     return $result;
 }
 
 /**
+ * Whether a list of changes holds a remove.
+ *
+ * @param changes {list of Change} the changes
+ * @return {bool} true when one is a remove
+ * @internal
+ */
+func hasRemove(changes as list of Change) {
+    for (def ch in $changes) {
+        if ($ch.op == "remove") {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Reverse one applied add, set or move.
+ *
+ * A set's `blind` properties are left out: their old value is not known, and
+ * sending "" would leave the row without its password or key.
  *
  * @param c {Client} an open client
  * @param ch {Change} the applied change
@@ -936,10 +996,14 @@ func undoStep(c as Client, ch as Change) {
     if ($ch.op == "add") {
         remove($c, $ch.path, $ch.id);
     } elseif ($ch.op == "set") {
+        def known as map of string to string init maps.without($ch.old, $ch.blind);
+        if (len($known) == 0) {
+            return;
+        }
         if ($ch.id == "") {
-            setSettings($c, $ch.path, $ch.old);
+            setSettings($c, $ch.path, $known);
         } else {
-            set($c, $ch.path, $ch.id, $ch.old);
+            set($c, $ch.path, $ch.id, $known);
         }
     } else {
         moveRule($c, $ch.path, $ch.id, $ch.old["before"]);

@@ -442,6 +442,191 @@ func testIacFormatPlanRedacts() {
             "~ /ppp/secret [alice] password=<redacted> (was <redacted>)\n");
 }
 
+# The writes of a log, without the login and the prints.
+func iacWrites(log as list of string) {
+    def out as list of string init [];
+    for (def s in $log) {
+        if (fakeIsWrite(strings.split($s, " ")[0])) {
+            $out[] = $s;
+        }
+    }
+    return $out;
+}
+
+# One plan with every kind of step: a bridge to add, a user whose password
+# the router does not send back, a PPP secret with a readable one, a filter
+# table to reorder, two rules to remove.
+func iacEveryStepRouter() {
+    def r as FakeRouter init fakeStateful(fakeWithRows(
+        fakeRouter(),
+        USER_PATH,
+        [{".id": "*2", "name": "ops", "group": "read", "comment": "iac:"}]));
+    $r = fakeWithRows(
+        $r,
+        "/ppp/secret",
+        [{".id": "*5", "name": "alice", "password": "old-pw", "comment": "iac:"}]);
+    return fakeWithRows(
+        $r,
+        FIREWALL_PATH,
+        [
+            {".id": "*10", "chain": "input", "comment": "iac:b"},
+            {".id": "*11", "chain": "input", "comment": "iac:a"},
+            {".id": "*12", "chain": "input", "comment": "iac:old1"},
+            {".id": "*13", "chain": "input", "comment": "iac:old2"}
+        ]);
+}
+
+func iacEveryStepWant() {
+    return [
+        Desired{menu: menu(BRIDGE_PATH, "name"), rows: [{"name": "brnew"}]},
+        Desired{
+            menu: menu(USER_PATH, "name"),
+            rows: [{"name": "ops", "group": "full", "password": "new-pw"}]
+        },
+        Desired{menu: menu("/ppp/secret", "name"), rows: [{"name": "alice", "password": "new-pw"}]},
+        Desired{
+            menu: orderedMenu(FIREWALL_PATH, "comment"),
+            rows: [{"comment": "a", "chain": "input"}, {"comment": "b", "chain": "input"}]
+        }
+    ];
+}
+
+def const IAC_EVERY_STEP as list of string init [
+    "/interface/bridge/add =name=brnew =comment=iac:",
+    "/user/set =group=full =password=new-pw =.id=*2",
+    "/ppp/secret/set =password=new-pw =.id=*5",
+    "/ip/firewall/filter/move =numbers=*11 =destination=*10",
+    "/ip/firewall/filter/remove =.id=*12",
+    "/ip/firewall/filter/remove =.id=*13"
+];
+
+# The undo of the steps above, last step first. The user's old password is
+# unknown: only its group goes back.
+def const IAC_EVERY_UNDO as list of string init [
+    "/ip/firewall/filter/move =numbers=*11 =destination=*12",
+    "/ppp/secret/set =password=old-pw =.id=*5",
+    "/user/set =group=read =.id=*2",
+    "/interface/bridge/remove =.id=*F1"
+];
+
+# Whichever step the router refuses, the undo sends exactly the reverse of
+# the steps before it, never an empty secret, and nothing at all once a
+# remove was applied.
+func testIacRollbackAtEveryStep() {
+    for (def at in 0..len(IAC_EVERY_STEP)) {
+        def r as FakeRouter init fakeWithTrap(
+            iacEveryStepRouter(),
+            IAC_EVERY_STEP[$at],
+            "",
+            "refused");
+        def f as Fake init fakeStart($r);
+        def c as Client init fakeClient($f);
+        def report as Applied init applyReport($c, plan($c, "iac:", iacEveryStepWant()));
+        def sent as list of string init iacWrites(fakeLog($c, $f));
+        def want as list of string init IAC_EVERY_STEP[..$at + 1];
+        def undone as int init 0;
+        def kept as int init $at;
+        if ($at <= 4) {
+            # Step 4 is the first remove: refused, so nothing was removed.
+            $want = lists.concat($want, IAC_EVERY_UNDO[4 - $at..]);
+            $kept = 0;
+            if ($at > 1) {
+                $kept = 1;
+            }
+            $undone = $at - $kept;
+        }
+        testing.assertEqual($sent, $want);
+        testing.assertFalse($report.ok);
+        testing.assertEqual(len($report.done), $at);
+        testing.assertEqual(len($report.undone), $undone);
+        testing.assertEqual(len($report.notUndone), $kept);
+        if ($at == 4) {
+            testing.assertEqual($report.notUndone[0].path, USER_PATH);
+        }
+    }
+}
+
+# apply rethrows the refusal and leaves the replacement in place; the next
+# plan holds only the remove that is still due.
+func testIacFailedRemoveRollsForward() {
+    def f as Fake init fakeStart(fakeWithTrap(
+        iacEveryStepRouter(),
+        IAC_EVERY_STEP[5],
+        "",
+        "refused"));
+    def c as Client init fakeClient($f);
+    def want as list of Desired init [iacEveryStepWant()[3]];
+    def kind as string init "";
+    try {
+        apply($c, plan($c, "iac:", $want));
+    } catch (e) {
+        $kind = $e.kind;
+    }
+    def again as Plan init plan($c, "iac:", $want);
+    fakeLog($c, $f);
+    testing.assertEqual($kind, "mikrotik");
+    testing.assertEqual(iacOps($again), ["remove old2"]);
+}
+
+# A step whose answer was cut off by a reset may be in place; a remove of
+# that kind counts as applied.
+func testIacResetStepMayBeInPlace() {
+    for (def command in [BRIDGE_PATH + "/add", FIREWALL_PATH + "/remove"]) {
+        def f as Fake init fakeStart(fakeWithReset(iacEveryStepRouter(), $command));
+        def c as Client init fakeClient($f);
+        def report as Applied init applyReport($c, plan($c, "iac:", iacEveryStepWant()));
+        fakeLog($c, $f);
+        testing.assertEqual($report.errorKind, "net");
+        testing.assertEqual(len($report.undone), 0);
+        testing.assertEqual(len($report.notUndone), len($report.done) + 1);
+        testing.assertTrue(strings.startsWith($command, $report.notUndone[0].path));
+    }
+}
+
+# A secret the router does not send is part of every plan, with its old
+# value unknown; one it sends is compared.
+func testIacUnreadableSecret() {
+    def f as Fake init fakeStart(iacEveryStepRouter());
+    def c as Client init fakeClient($f);
+    def want as list of Desired init [
+        Desired{
+            menu: menu(USER_PATH, "name"),
+            rows: [{"name": "ops", "group": "read", "password": "pw"}]
+        },
+        Desired{menu: menu("/ppp/secret", "name"), rows: [{"name": "alice", "password": "old-pw"}]}
+    ];
+    def p as Plan init plan($c, "iac:", $want);
+    fakeLog($c, $f);
+    testing.assertEqual(iacOps($p), ["set ops"]);
+    testing.assertEqual($p.changes[0].blind, ["password"]);
+    testing.assertEqual(formatPlan($p), "~ /user [ops] password=<redacted> (was unknown)\n");
+}
+
+# A cancelled task gets "cancelled" from applyReport, and no undo is sent.
+func testIacCancelledApply() {
+    def f as Fake init fakeStart(fakeWithSilence(iacEveryStepRouter(), USER_PATH + "/set"));
+    def c as Client init fakeClient($f);
+    def p as Plan init plan($c, "iac:", iacEveryStepWant());
+    def t as task of string init spawn {
+        try {
+            applyReport($c, $p);
+        } catch (e) {
+            return $e.kind;
+        }
+        return "";
+    };
+    try {
+        task.waitTimeout($t, 300);
+    } catch (e) {
+        testing.assertEqual($e.kind, "timeout");
+    }
+    task.cancel($t);
+    def kind as string init task.wait($t);
+    def sent as list of string init iacWrites(fakeLog($c, $f));
+    testing.assertEqual($kind, "cancelled");
+    testing.assertEqual($sent, IAC_EVERY_STEP[..2]);
+}
+
 func testIacFormatPlanMovesAndConflicts() {
     def p as Plan;
     $p.conflicts = ["/interface/bridge: name \"x\" belongs to a row not owned by iac:"];
