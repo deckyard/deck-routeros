@@ -8,7 +8,7 @@
 
 func testEnsureBandwidthParamsAcceptsBounds() {
     ensureBandwidthParams(1, "receive");
-    ensureBandwidthParams(300, "transmit");
+    ensureBandwidthParams(240, "transmit");
     ensureBandwidthParams(10, "both");
     testing.assertTrue(true);
 }
@@ -214,18 +214,18 @@ func testPingRejectsSpacedHost() {
 }
 
 func failPingWithCountZero() {
-    pingWith(offlineClient(), "1.1.1.1", 0);
+    ping(offlineClient(), "1.1.1.1", PingOptions{count: 0});
 }
 
-func testPingWithRejectsCountZero() {
+func testPingRejectsCountZero() {
     testing.assertThrows("failPingWithCountZero", "routeros");
 }
 
 func failPingWithCountTooBig() {
-    pingWith(offlineClient(), "1.1.1.1", 101);
+    ping(offlineClient(), "1.1.1.1", PingOptions{count: 101});
 }
 
-func testPingWithRejectsCountTooBig() {
+func testPingRejectsCountTooBig() {
     testing.assertThrows("failPingWithCountTooBig", "routeros");
 }
 
@@ -246,10 +246,10 @@ func testBandwidthTestRejectsUnknownDirection() {
 }
 
 func failBandwidthTestWithTooLong() {
-    bandwidthTestWith(offlineClient(), "192.168.88.2", 301, "both", "admin", "secret");
+    bandwidthTest(offlineClient(), "192.168.88.2", 301, "both");
 }
 
-func testBandwidthTestWithRejectsTooLong() {
+func testBandwidthTestRejectsTooLong() {
     testing.assertThrows("failBandwidthTestWithTooLong", "routeros");
 }
 
@@ -286,17 +286,17 @@ func testConfigureEmailRejectsPortZero() {
 }
 
 func failConfigureEmailWithUnknownTls() {
-    configureEmailWith(
+    configureEmail(
         offlineClient(),
         "smtp.example.org",
         587,
         "router@example.org",
         "router",
         "secret",
-        "ssl");
+        EmailOptions{tls: "ssl"});
 }
 
-func testConfigureEmailWithRejectsUnknownTlsMode() {
+func testConfigureEmailRejectsUnknownTlsMode() {
     testing.assertThrows("failConfigureEmailWithUnknownTls", "routeros");
 }
 
@@ -382,11 +382,9 @@ func testPingOptions() {
     def c as Client init fakeClient($f);
     ping($c, "1.1.1.1");
     ping($c, "1.1.1.1", PingOptions{count: 9});
-    pingWith($c, "1.1.1.1", 9);
     def pings as list of string init fakeSentences(fakeLog($c, $f), PING_COMMAND);
     testing.assertContains($pings[0], "=count=4");
     testing.assertContains($pings[1], "=count=9");
-    testing.assertEqual($pings[1], $pings[2]);
 }
 
 func testBandwidthTestOptions() {
@@ -394,12 +392,10 @@ func testBandwidthTestOptions() {
     def c as Client init fakeClient($f);
     bandwidthTest($c, "192.168.88.2", 5, "both");
     bandwidthTest($c, "192.168.88.2", 5, "both", BandwidthOptions{user: "bt", password: "pw"});
-    bandwidthTestWith($c, "192.168.88.2", 5, "both", "bt", "pw");
     def runs as list of string init fakeSentences(fakeLog($c, $f), BANDWIDTH_TEST_COMMAND);
     testing.assertFalse(strings.contains($runs[0], "=user="));
     testing.assertContains($runs[1], "=user=bt");
     testing.assertContains($runs[1], "=password=pw");
-    testing.assertEqual($runs[1], $runs[2]);
 }
 
 func testConfigureEmailOptions() {
@@ -417,9 +413,30 @@ func testConfigureEmailOptions() {
         "u",
         "p",
         EmailOptions{tls: EMAIL_TLS_STARTTLS});
-    configureEmailWith($c, "smtp.example.org", 587, "r@example.org", "u", "p", EMAIL_TLS_STARTTLS);
     def sets as list of string init fakeSentences(fakeLog($c, $f), EMAIL_PATH + "/set");
     testing.assertFalse(strings.contains($sets[0], "=tls="));
     testing.assertContains($sets[1], "=tls=" + EMAIL_TLS_STARTTLS);
-    testing.assertEqual($sets[1], $sets[2]);
+}
+
+func failBandwidthOverDeadline() {
+    ensureBandwidthParams(241, "both");
+}
+
+func failSendEmailSubjectLineBreak() {
+    sendEmail(offlineClient(), "noc@example.org", "down\r\nBcc: x@example.org", "body");
+}
+
+func failSendEmailRecipientLineBreak() {
+    sendEmail(offlineClient(), "noc@example.org\nBcc: x@example.org", "down", "body");
+}
+
+func failPingHostControlChar() {
+    ping(offlineClient(), "example.org\nx");
+}
+
+func testToolsRefuseControlCharsAndLongTests() {
+    testing.assertThrows("failBandwidthOverDeadline", "routeros");
+    testing.assertThrows("failSendEmailSubjectLineBreak", "routeros");
+    testing.assertThrows("failSendEmailRecipientLineBreak", "routeros");
+    testing.assertThrows("failPingHostControlChar", "routeros");
 }

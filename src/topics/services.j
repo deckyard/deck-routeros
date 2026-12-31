@@ -99,7 +99,8 @@ export func enableService(c as Client, name as string) as null {
  * Switch a management service off.
  *
  * Disabling the service this session uses ("api" or "api-ssl")
- * disconnects it and locks the deck out. Turn "api" off from an api-ssl
+ * disconnects it and locks the deck out; the call does not refuse it, as
+ * the client does not know its service. Turn "api" off from an api-ssl
  * session, and keep one other working way in (winbox or ssh).
  *
  * @param c {Client}    an open client
@@ -116,7 +117,8 @@ export func disableService(c as Client, name as string) as null {
  *
  * A non-default SSH or WinBox port cuts scanner noise but is not
  * protection; combine it with `restrictService`. A port another service
- * uses is refused, naming that service.
+ * uses is refused, naming that service. Moving the API service this
+ * session uses is not refused: the next connect needs the new port.
  *
  * @param c {Client}    an open client
  * @param name {string} the service name
@@ -140,8 +142,8 @@ export func setServicePort(c as Client, name as string, port as int) as null {
  * Limit where a management service accepts connections from.
  *
  * Applies to new connections. Before restricting the API service this
- * session uses, include your own network. Pass "" to lift the
- * restriction.
+ * session uses, include your own network: a list without it is not
+ * refused. Pass "" to lift the restriction.
  *
  * @param c {Client}         an open client
  * @param name {string}      the service name

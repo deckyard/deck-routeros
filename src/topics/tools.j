@@ -134,20 +134,6 @@ export func ping(c as Client, host as string, opts? as PingOptions) as PingResul
 }
 
 /**
- * `ping` with the count as an argument.
- *
- * @param c {Client} an open client
- * @param host {string} IP address or DNS name
- * @param count {int} probes to send, 1-100
- * @return {PingResult} the summary
- * @throws {Error} as `ping`
- * @deprecated use `ping`; removed in 0.10.0
- */
-export func pingWith(c as Client, host as string, count as int) as PingResult {
-    return ping($c, $host, PingOptions{count: $count});
-}
-
-/**
  * Test whether the router can reach a host.
  *
  * @param c {Client} an open client
@@ -159,6 +145,10 @@ export func isReachable(c as Client, host as string) as bool {
     def result as PingResult init ping($c, $host);
     return $result.reachable;
 }
+
+# Longest bandwidth test in seconds: its reply ends with the test and has to
+# arrive within the 300 seconds `mikrotik` gives a whole reply.
+def const BTEST_MAX_SECONDS as int init 240;
 
 /**
  * Options of `bandwidthTest`.
@@ -182,7 +172,7 @@ export def struct BandwidthOptions {
  *
  * @param c {Client} an open client
  * @param host {string} btest server
- * @param seconds {int} test duration, 1-300
+ * @param seconds {int} test duration, 1-240
  * @param direction {string} "receive" (to the router), "transmit" (from
  *        it) or "both"
  * @param opts? {BandwidthOptions} the login on the btest server
@@ -197,34 +187,6 @@ export func bandwidthTest(
     direction as string,
     opts? as BandwidthOptions) as BandwidthResult {
     return bandwidthRun($c, $host, $seconds, $direction, $opts.user, $opts.password);
-}
-
-/**
- * `bandwidthTest` with the credentials as arguments.
- *
- * @param c {Client} an open client
- * @param host {string} btest server
- * @param seconds {int} test duration, 1-300
- * @param direction {string} "receive", "transmit" or "both"
- * @param user {string} user name on the btest server, "" to omit
- * @param password {string} password on the btest server, "" to omit
- * @return {BandwidthResult} the measured rates
- * @throws {Error} as `bandwidthTest`
- * @deprecated use `bandwidthTest`; removed in 0.10.0
- */
-export func bandwidthTestWith(
-    c as Client,
-    host as string,
-    seconds as int,
-    direction as string,
-    user as string,
-    password as string) as BandwidthResult {
-    return bandwidthTest(
-        $c,
-        $host,
-        $seconds,
-        $direction,
-        BandwidthOptions{user: $user, password: $password});
 }
 
 /**
@@ -254,7 +216,7 @@ func pingResultFromRow(row as map of string to string) {
  *
  * @param c {Client} an open client
  * @param host {string} btest server
- * @param seconds {int} duration, 1-300
+ * @param seconds {int} duration, 1-240
  * @param direction {string} "receive", "transmit" or "both"
  * @param user {string} btest user, "" to omit
  * @param password {string} btest password, "" to omit
@@ -290,14 +252,16 @@ func bandwidthRun(
 /**
  * Validate bandwidth-test duration and direction.
  *
- * @param seconds {int} duration, 1-300
+ * @param seconds {int} duration, 1-240
  * @param direction {string} "receive", "transmit" or "both"
  * @throws {Error} kind "routeros" when either is out of range
  * @internal
  */
 func ensureBandwidthParams(seconds as int, direction as string) {
-    if ($seconds < 1 or $seconds > 300) {
-        raiseError("the test duration must be between 1 and 300 seconds");
+    if ($seconds < 1 or $seconds > BTEST_MAX_SECONDS) {
+        raiseError("the test duration must be between 1 and " +
+            convert.toString(BTEST_MAX_SECONDS) +
+            " seconds");
     }
     if (not lists.contains(BTEST_DIRECTIONS, $direction)) {
         raiseError("unknown direction \"" + $direction + "\" - use one of: " +
@@ -521,30 +485,6 @@ export func configureEmail(
 }
 
 /**
- * `configureEmail` with the TLS mode as an argument.
- *
- * @param c {Client} an open client
- * @param server {string} SMTP server, DNS name or IP
- * @param port {int} SMTP port
- * @param from {string} From: address
- * @param user {string} SMTP login, "" for an open relay
- * @param password {string} SMTP password, "" when no auth
- * @param tls {string} an EMAIL_TLS_* constant, or "" to leave it unchanged
- * @throws {Error} as `configureEmail`
- * @deprecated use `configureEmail`; removed in 0.10.0
- */
-export func configureEmailWith(
-    c as Client,
-    server as string,
-    port as int,
-    from as string,
-    user as string,
-    password as string,
-    tls as string) as null {
-    configureEmail($c, $server, $port, $from, $user, $password, EmailOptions{tls: $tls});
-}
-
-/**
  * Read the router's outgoing e-mail settings, from either the 7.12+ or
  * the older property names. The password is never returned.
  *
@@ -582,8 +522,9 @@ export func emailSettings(c as Client) as EmailSettings {
  * @param recipient {string} recipient address
  * @param subject {string} subject line
  * @param body {string} message body
- * @throws {Error} kind "routeros" on an empty recipient, kind "mikrotik"
- *         when the SMTP send fails
+ * @throws {Error} kind "routeros" on an empty recipient or a control
+ *         character (a line break) in the recipient or the subject, kind
+ *         "mikrotik" when the SMTP send fails
  * @example
  *   mt.configureEmail($c, "10.0.9.25", 587, "router@example.org", "router", "secret");
  *   mt.sendEmail($c, "noc@example.org", "router booted", "the office router just started");
@@ -592,6 +533,9 @@ export func sendEmail(c as Client, recipient as string, subject as string, body 
     def target as string init strings.trim($recipient);
     if ($target == "") {
         raiseError("the recipient must not be empty");
+    }
+    if (hasControlChar($target) or hasControlChar($subject)) {
+        raiseError("the recipient and the subject must not contain control characters");
     }
     apiRun($c, EMAIL_PATH + "/send", {"to": $target, "subject": $subject, "body": $body});
 }

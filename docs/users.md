@@ -31,8 +31,8 @@ for (def s in $sessions) {
 ## Self-protection
 
 The `Client` records the account it logged in as. `removeUser`,
-`disableUser` and `setUserGroup` refuse that account with
-`kind: "routeros"`:
+`disableUser`, `setUserGroup` and `restrictUser` (except with `""`, which
+lifts a restriction) refuse that account with `kind: "routeros"`:
 
 ```jennifer
 # logged in as "admin":
@@ -46,9 +46,7 @@ from another account.
 
 ## Notes
 
-- `restrictUser` applies to new logins. Restricting your own account does
-  not drop the current session, but the next login must come from a
-  listed network.
+- `restrictUser` applies to new logins; the user's current sessions stay.
 - `setUserPassword` leaves the user's existing sessions alive; disabling
   the account stops new logins.
 - Password strength beyond non-empty is the caller's job; Jennifer's

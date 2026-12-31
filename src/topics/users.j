@@ -188,18 +188,21 @@ export func setUserGroup(c as Client, name as string, group as string) as null {
  * Limit where a user may log in from.
  *
  * Logins from any other address are refused. Pass "" to lift the
- * restriction. It applies to new logins, so when restricting your own
- * account include your management network.
+ * restriction. It applies to new logins. Refuses to restrict the account
+ * this session is logged in as (lifting its restriction is allowed): a
+ * list without your own address would lock you out.
  *
  * @param c {Client}         an open client
  * @param name {string}      the account
  * @param addresses {string} allowed sources: IPs and/or CIDR networks,
  *                           comma-separated (e.g. "10.0.9.0/24"); "" = anywhere
- * @throws {Error} kind "routeros" on a malformed address or unknown user
+ * @throws {Error} kind "routeros" on a malformed address, an unknown user
+ *                 or your own account
  */
 export func restrictUser(c as Client, name as string, addresses as string) as null {
     def allowed as string init "";
     if (strings.trim($addresses) != "") {
+        ensureNotSelf($c.user, $name, "restrict");
         $allowed = normalizedUserAddress($addresses);
     }
     set($c, USER_PATH, requiredId($c, USER_PATH, $name, "user"), {"address": $allowed});

@@ -39,7 +39,9 @@ RTT strings such as `"1ms52us"` are kept as RouterOS formats them.
 ## Bandwidth test
 
 The far end must run a btest server: another MikroTik™ with
-`/tool/bandwidth-server` enabled, or MikroTik's btest utility.
+`/tool/bandwidth-server` enabled, or MikroTik's btest utility. A test runs
+at most 240 seconds: the reply ends with it and must arrive within the 300
+seconds one command may take.
 
 ```jennifer
 def bw as mt.BandwidthResult init mt.bandwidthTest($c, "192.168.88.2", 10, "both");

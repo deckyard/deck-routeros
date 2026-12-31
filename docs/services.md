@@ -32,8 +32,9 @@ for (def s in $svcs) {
 
 ## Notes
 
-- Disabling or mis-restricting the API service this session uses
-  disconnects it; if it was the only way in, recovery needs a serial
+- `disableService`, `setServicePort` and `restrictService` do not refuse
+  the API service this session uses (the client does not know which one it
+  is). Disabling or mis-restricting it locks the deck out; if it was the only way in, recovery needs a serial
   cable. Change `api` from an `api-ssl` session and the other way round,
   and check that winbox or ssh works first.
 - `restrictService` applies to new connections. The current session

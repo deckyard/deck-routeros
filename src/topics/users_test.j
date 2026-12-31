@@ -169,3 +169,22 @@ func failSetUserPasswordEmpty() {
 func testSetUserPasswordRejectsEmpty() {
     testing.assertThrows("failSetUserPasswordEmpty", "routeros");
 }
+
+# The session's own account may be opened up, not restricted.
+func testRestrictUserRefusesOwnAccount() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        USER_PATH,
+        [{".id": "*1", "name": "admin"}]));
+    def c as Client init fakeClient($f);
+    def kind as string init "";
+    try {
+        restrictUser($c, "admin", "10.0.9.0/24");
+    } catch (e) {
+        $kind = $e.kind;
+    }
+    restrictUser($c, "admin", "");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual($kind, "routeros");
+    testing.assertEqual(fakeSentences($log, USER_PATH + "/set"), ["/user/set =address= =.id=*1"]);
+}
