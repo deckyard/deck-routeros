@@ -73,7 +73,13 @@ func testAddOvpnClientVerifiesByDefault() {
 func testAddOvpnClientWithOptOut() {
     def f as Fake init fakeStart(fakeRouter());
     def c as Client init fakeClient($f);
-    addOvpnClientWith($c, "ovpnout", "vpn.example.org", "bob", "pw12345678", false);
+    addOvpnClient(
+        $c,
+        "ovpnout",
+        "vpn.example.org",
+        "bob",
+        "pw12345678",
+        VpnClientOptions{verifyServerCertificate: false});
     def log as list of string init fakeLog($c, $f);
     def added as string init "";
     for (def s in $log) {
@@ -118,9 +124,7 @@ func testAddOvpnClientOptions() {
         "bob",
         "pw",
         VpnClientOptions{verifyServerCertificate: false});
-    addOvpnClientWith($c, "out", "vpn.example.org", "bob", "pw", false);
     def adds as list of string init fakeSentences(fakeLog($c, $f), "/interface/ovpn-client/add");
     testing.assertContains($adds[0], "=verify-server-certificate=yes");
     testing.assertContains($adds[1], "=verify-server-certificate=no");
-    testing.assertEqual($adds[1], $adds[2]);
 }

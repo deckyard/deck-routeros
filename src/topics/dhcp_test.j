@@ -268,11 +268,9 @@ func testSetupWanOptions() {
     def c as Client init fakeClient($f);
     setupWan($c, "ether1");
     setupWan($c, "ether1", WanOptions{usePeerDns: false});
-    setupWanWith($c, "ether1", false, true);
     def adds as list of string init fakeSentences(fakeLog($c, $f), DHCP_CLIENT_PATH + "/add");
     testing.assertContains($adds[0], "=use-peer-dns=yes");
     testing.assertContains($adds[0], "=add-default-route=yes");
     testing.assertContains($adds[1], "=use-peer-dns=no");
     testing.assertContains($adds[1], "=add-default-route=yes");
-    testing.assertEqual($adds[1], $adds[2]);
 }

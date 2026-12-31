@@ -82,14 +82,6 @@ func testVerifyServerExtraOptOut() {
     testing.assertEqual(verifyServerExtra(true)["verify-server-certificate"], "yes");
 }
 
-func failAddSstpClientWithNoPassword() {
-    addSstpClientWith(offlineClient(), "sstpout", "vpn.example.org", "bob", " ", false);
-}
-
-func testAddSstpClientWithRejectsEmptyPassword() {
-    testing.assertThrows("failAddSstpClientWithNoPassword", "routeros");
-}
-
 # Re-enabling on another port moves the input rule, found by its comment,
 # to the new port.
 func testEnableSstpServerMovesFirewallPort() {
@@ -124,9 +116,7 @@ func testAddSstpClientOptions() {
         "bob",
         "pw",
         VpnClientOptions{verifyServerCertificate: false});
-    addSstpClientWith($c, "out", "vpn.example.org", "bob", "pw", false);
     def adds as list of string init fakeSentences(fakeLog($c, $f), "/interface/sstp-client/add");
     testing.assertContains($adds[0], "=verify-server-certificate=yes");
     testing.assertContains($adds[1], "=verify-server-certificate=no");
-    testing.assertEqual($adds[1], $adds[2]);
 }

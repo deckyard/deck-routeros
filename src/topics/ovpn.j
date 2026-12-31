@@ -153,35 +153,6 @@ export func addOvpnClient(
 }
 
 /**
- * `addOvpnClient` with its option as an argument.
- *
- * @param c {Client} an open client
- * @param name {string} client interface name
- * @param serverAddress {string} server address or DNS name
- * @param user {string} login on the server
- * @param password {string} password for that login
- * @param verifyServerCertificate {bool} check the server's certificate
- * @return {string} the RouterOS id of the new or existing client
- * @throws {Error} as `addOvpnClient`
- * @deprecated use `addOvpnClient`; removed in 0.10.0
- */
-export func addOvpnClientWith(
-    c as Client,
-    name as string,
-    serverAddress as string,
-    user as string,
-    password as string,
-    verifyServerCertificate as bool) as string {
-    return addOvpnClient(
-        $c,
-        $name,
-        $serverAddress,
-        $user,
-        $password,
-        VpnClientOptions{verifyServerCertificate: $verifyServerCertificate});
-}
-
-/**
  * Remove an OpenVPN client.
  *
  * @param c {Client} an open client

@@ -236,31 +236,6 @@ export func addIpv6Address(
 }
 
 /**
- * `addIpv6Address` with its options as arguments.
- *
- * @param c {Client}             an open client
- * @param cidr {string}          address in CIDR form
- * @param interfaceName {string} interface to put it on
- * @param advertise {bool}       true to announce the prefix in RAs
- * @param eui64 {bool}           true to derive the host part from the MAC
- * @return {string} the RouterOS id of the new address
- * @throws {Error} as `addIpv6Address`
- * @deprecated use `addIpv6Address`; removed in 0.10.0
- */
-export func addIpv6AddressWith(
-    c as Client,
-    cidr as string,
-    interfaceName as string,
-    advertise as bool,
-    eui64 as bool) as string {
-    return addIpv6Address(
-        $c,
-        $cidr,
-        $interfaceName,
-        Ipv6AddressOptions{advertise: $advertise, eui64: $eui64});
-}
-
-/**
  * Remove a static IPv6 address.
  *
  * Dynamic addresses (link-local, SLAAC, DHCPv6-PD) are refused; remove

@@ -124,10 +124,10 @@ func testAddIpv6AddressRejectsIpv4() {
 }
 
 func failAddIpv6AddressWithEmptyInterface() {
-    addIpv6AddressWith(offlineClient(), "2001:db8:1::1/64", "  ", true, false);
+    addIpv6Address(offlineClient(), "2001:db8:1::1/64", "  ");
 }
 
-func testAddIpv6AddressWithRejectsEmptyInterface() {
+func testAddIpv6AddressRejectsEmptyInterface() {
     testing.assertThrows("failAddIpv6AddressWithEmptyInterface", "routeros");
 }
 
@@ -222,11 +222,9 @@ func testAddIpv6AddressOptions() {
         "2001:db8:1::/64",
         "brlan",
         Ipv6AddressOptions{advertise: false, eui64: true});
-    addIpv6AddressWith($c, "2001:db8:1::/64", "brlan", false, true);
     def adds as list of string init fakeSentences(fakeLog($c, $f), "/ipv6/address/add");
     testing.assertContains($adds[0], "=advertise=yes");
     testing.assertContains($adds[0], "=eui-64=no");
     testing.assertContains($adds[1], "=advertise=no");
     testing.assertContains($adds[1], "=eui-64=yes");
-    testing.assertEqual($adds[1], $adds[2]);
 }

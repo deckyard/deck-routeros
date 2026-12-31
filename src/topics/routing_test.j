@@ -165,22 +165,6 @@ func testAddRouteRejectsMissingPrefix() {
     testing.assertThrows("failAddRouteNoPrefix", "routeros");
 }
 
-func failAddRouteWithDistanceTooFar() {
-    addRouteWithDistance(offlineClient(), "10.20.0.0/16", "192.168.88.254", 256, "");
-}
-
-func testAddRouteWithDistanceRejectsDistanceAbove255() {
-    testing.assertThrows("failAddRouteWithDistanceTooFar", "routeros");
-}
-
-func failAddRouteWithDistanceZero() {
-    addRouteWithDistance(offlineClient(), "10.20.0.0/16", "192.168.88.254", 0, "");
-}
-
-func testAddRouteWithDistanceRejectsZero() {
-    testing.assertThrows("failAddRouteWithDistanceZero", "routeros");
-}
-
 func failAddDefaultRouteEmptyGateway() {
     addDefaultRoute(offlineClient(), "  ", "uplink");
 }
@@ -340,11 +324,9 @@ func testAddRouteOptions() {
     def c as Client init fakeClient($f);
     addRoute($c, "10.20.0.0/16", "192.168.88.254", "b");
     addRoute($c, "10.20.0.0/16", "192.168.88.254", "b", RouteOptions{distance: 10});
-    addRouteWithDistance($c, "10.20.0.0/16", "192.168.88.254", 10, "b");
     def adds as list of string init fakeSentences(fakeLog($c, $f), ROUTE_PATH + "/add");
     testing.assertFalse(strings.contains($adds[0], "=distance="));
     testing.assertContains($adds[1], "=distance=10");
-    testing.assertEqual($adds[1], $adds[2]);
 }
 
 func failAddRouteDistanceTooBig() {

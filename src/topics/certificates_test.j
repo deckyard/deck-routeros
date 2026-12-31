@@ -165,7 +165,7 @@ func testImportCertificatePemRejectsJunkKey() {
 
 func testSubjectAltNameForNamesAndAddresses() {
     # Go's TLS verification ignores the common name, so a self-signed
-    # certificate without a SAN never verified with connectTLSWithCA.
+    # certificate without a SAN never verified with a caPem.
     testing.assertEqual(subjectAltNameFor("router.lan"), "DNS:router.lan");
     testing.assertEqual(subjectAltNameFor(" 192.168.88.1 "), "IP:192.168.88.1");
     testing.assertEqual(subjectAltNameFor("fd00::1"), "IP:fd00::1");

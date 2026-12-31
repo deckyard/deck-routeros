@@ -89,20 +89,6 @@ export func saveBackup(c as Client, name as string, opts? as BackupOptions) as n
 }
 
 /**
- * `saveBackup` with a password.
- *
- * @param c {Client}        an open client
- * @param name {string}     backup name without extension
- * @param password {string} encryption password
- * @throws {Error} as `saveBackup`, kind "routeros" also on an empty password
- * @deprecated use `saveBackup`; removed in 0.10.0
- */
-export func saveBackupWith(c as Client, name as string, password as string) as null {
-    ensureBackupPassword($password);
-    saveBackup($c, $name, BackupOptions{password: $password});
-}
-
-/**
  * Refuse a backup password that is empty or only spaces.
  *
  * @param password {string} the candidate

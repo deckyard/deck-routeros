@@ -373,28 +373,6 @@ export func setupWan(c as Client, interfaceName as string, opts? as WanOptions) 
 }
 
 /**
- * `setupWan` with its options as arguments.
- *
- * @param c {Client}               an open client
- * @param interfaceName {string}   internet-facing interface
- * @param usePeerDns {bool}        true to adopt the ISP's DNS servers
- * @param addDefaultRoute {bool}   true to install the ISP's default route
- * @return {string} the RouterOS id of the (new or existing) DHCP client
- * @throws {Error} as `setupWan`
- * @deprecated use `setupWan`; removed in 0.10.0
- */
-export func setupWanWith(
-    c as Client,
-    interfaceName as string,
-    usePeerDns as bool,
-    addDefaultRoute as bool) as string {
-    return setupWan(
-        $c,
-        $interfaceName,
-        WanOptions{usePeerDns: $usePeerDns, addDefaultRoute: $addDefaultRoute});
-}
-
-/**
  * Read the DHCP client state of a WAN interface.
  *
  * @param c {Client}             an open client

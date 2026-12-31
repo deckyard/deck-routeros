@@ -40,10 +40,10 @@ func testSaveBackupRejectsSpacedName() {
 }
 
 func failSaveBackupWithEmptyPassword() {
-    saveBackupWith(offlineClient(), "nightly", "  ");
+    saveBackup(offlineClient(), "nightly", BackupOptions{password: "  "});
 }
 
-func testSaveBackupWithRejectsEmptyPassword() {
+func testSaveBackupRejectsABlankPassword() {
     testing.assertThrows("failSaveBackupWithEmptyPassword", "routeros");
 }
 
@@ -89,13 +89,11 @@ func testSaveBackupOptions() {
     def c as Client init fakeClient($f);
     saveBackup($c, "n");
     saveBackup($c, "n", BackupOptions{password: "pw"});
-    saveBackupWith($c, "n", "pw");
     saveBackup($c, "n", BackupOptions{});
     def saves as list of string init fakeSentences(fakeLog($c, $f), "/system/backup/save");
     testing.assertFalse(strings.contains($saves[0], "=password="));
     testing.assertContains($saves[1], "=password=pw");
-    testing.assertEqual($saves[1], $saves[2]);
-    testing.assertEqual($saves[3], $saves[0]);
+    testing.assertEqual($saves[2], $saves[0]);
 }
 
 func failSaveBackupBlankPassword() {
