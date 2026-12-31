@@ -186,13 +186,12 @@ func testRebootNeverConnectedThrows() {
 }
 
 func testDroppedAfterSend() {
-    testing.assertTrue(droppedAfterSend("closed", "", false));
-    testing.assertTrue(droppedAfterSend("mikrotik", "fatal", false));
-    testing.assertTrue(droppedAfterSend("net", "", true));
-    testing.assertFalse(droppedAfterSend("net", "", false));
-    testing.assertFalse(droppedAfterSend("mikrotik", "trap", false));
-    testing.assertFalse(droppedAfterSend("timeout", "", false));
-    testing.assertFalse(droppedAfterSend("limit", "", false));
+    testing.assertTrue(droppedAfterSend("closed", ""));
+    testing.assertTrue(droppedAfterSend("mikrotik", "fatal"));
+    testing.assertTrue(droppedAfterSend("net", ""));
+    testing.assertFalse(droppedAfterSend("mikrotik", "trap"));
+    testing.assertFalse(droppedAfterSend("timeout", ""));
+    testing.assertFalse(droppedAfterSend("limit", ""));
 }
 
 # The router dropping the connection after reading the reboot is success.
@@ -217,4 +216,54 @@ func failRebootRefused() {
 
 func testRebootRefusedIsThrown() {
     testing.assertThrows("failRebootRefused", "mikrotik");
+}
+
+func testRebootResetByRouterIsSuccess() {
+    def f as Fake init fakeStart(fakeWithReset(fakeRouter(), "/system/reboot"));
+    def c as Client init fakeClient($f);
+    reboot($c);
+    testing.assertTrue(fakeSaw(fakeLog($c, $f), "/system/reboot"));
+}
+
+# The router may confirm the command before it goes down, and an install
+# reports its progress first.
+func testInstallUpdatesAnswered() {
+    def f as Fake init fakeStart(fakeRouter());
+    def c as Client init fakeClient($f);
+    installUpdates($c);
+    testing.assertTrue(fakeSawExactly(fakeLog($c, $f), "/system/package/update/install"));
+}
+
+# On a client closed earlier the command never leaves: "closed", not success.
+func testRebootOnAClosedClientThrows() {
+    def verbs as list of func(Client) as null init [reboot, shutdown, installUpdates];
+    for (def verb in $verbs) {
+        def f as Fake init fakeStart(fakeRouter());
+        def c as Client init fakeClient($f);
+        disconnect($c);
+        def kind as string init "";
+        try {
+            $verb($c);
+        } catch (e) {
+            $kind = $e.kind;
+        }
+        testing.assertEqual($kind, "closed");
+        testing.assertEqual(len(fakeLog($c, $f)), 1);
+    }
+}
+
+# After a refusal the session is still in step.
+func testRebootRefusedKeepsTheSession() {
+    def f as Fake init fakeStart(fakeWithTrap(fakeRouter(), "/system/reboot", "", "no"));
+    def c as Client init fakeClient($f);
+    def message as string init "";
+    try {
+        reboot($c);
+    } catch (e) {
+        $message = $e.message;
+    }
+    def rows as list of map of string to string init getAll($c, BRIDGE_PATH);
+    fakeLog($c, $f);
+    testing.assertTrue(strings.contains($message, "no"));
+    testing.assertEqual(len($rows), 0);
 }

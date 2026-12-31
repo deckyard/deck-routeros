@@ -25,10 +25,11 @@ Out of scope:
 
 ## Decisions
 
-- **Every request goes through five helpers.** `apiRun` (writes and
+- **Every request goes through a few helpers.** `apiRun` (writes and
   actions), `apiTalk` (commands returning rows), `apiPrint` (a whole list),
-  `apiPrintWhere` (with query words) and `apiPrintSelect` (query words
-  plus `.proplist`). No topic calls `mikrotik` directly, so verbose logging
+  `apiPrintWhere` (with query words), `apiPrintSelect` (query words
+  plus `.proplist`), and `apiSend` with `apiAwaitEnd` for the commands that
+  drop the connection. No topic calls `mikrotik` directly, so verbose logging
   and its redaction cover every request.
 - **Filter on the router.** A lookup of one item (by name, comment, list,
   MAC, interface, address) sends `?` query words instead of reading the
@@ -39,11 +40,16 @@ Out of scope:
 - **An empty handle matches nothing.** `findRowByField` only matches rows
   that carry the property and never matches `""`; `findByName("")` sends
   nothing; the `*ByComment` verbs and the container verbs refuse an empty
-  handle. An empty comment would otherwise select the first uncommented
+  handle, and one that fits several items: RouterOS keeps neither comments
+  nor image tags unique, and the wrong rule removed is worse than a refused
+  call. An empty comment would otherwise select the first uncommented
   rule.
 - **Idempotent helpers converge.** `ensureInputAccept` (the VPN server
   openings) sets the properties that differ on an existing rule, so a
-  server moved to another port moves its opening; `removeInputAcceptsByPrefix`
+  server moved to another port moves its opening. `addRadiusServer`, the
+  `watchHost` calls and `addFlowTarget` do the same with the properties the
+  caller passed; the RADIUS secret is always sent, as it cannot be
+  compared. `removeInputAcceptsByPrefix`
   touches only input-chain accept rules. `addBridgeVlan` ignores dynamic
   VLAN entries and finds an id inside a list or range; `bypassHotspotMac`
   refuses a MAC with a non-bypass binding; `addToAddressList` normalizes
@@ -71,8 +77,10 @@ Out of scope:
   `[]` when the menu is missing, so a program runs on routers without the
   package. Only a router `!trap` counts as missing (`optionalMenuRows`);
   a dropped connection, a timeout or a reached cap is thrown.
-- **Self-lockout guards.** The user helpers refuse to remove, disable or
-  regroup the user the client is logged in as.
+- **Self-lockout guards.** The user helpers refuse to remove, disable,
+  regroup or restrict the user the client is logged in as. The service
+  verbs have no such guard: the client does not record whether it came in
+  through `api` or `api-ssl`.
 - **Desired state by ownership.** `plan` manages only rows whose comment
   starts with the caller's prefix (not dynamic, default or built in) and
   writes that prefix into every row it adds or sets; a desired key held by
@@ -88,15 +96,22 @@ Out of scope:
   are undone in reverse and the original error is rethrown unwrapped
   (`applyReport` returns it instead). A failed step whose answer was lost
   may be in place, so it is listed in `notUndone`. A remove is not undone:
-  re-adding a row
-  needs its writable properties, which the API does not mark, and in an
-  ordered table its position. Moves gather the owned rules of an ordered
+  re-adding a row needs its writable properties, which the API does not
+  mark, and in an ordered table its position. The first applied remove is
+  therefore the point of no return: a later failure undoes nothing, so the
+  rows that replace the removed ones stay. A secret the router does not
+  send back is left out of an undo, because its old value is unknown and an
+  empty one would open the account; that set counts as not undone. Moves gather the owned rules of an ordered
   menu before the last desired rule, so rules not owned keep their order.
 - **Commands that drop the connection.** `reboot`, `shutdown` and
   `installUpdates` succeed by killing the connection, so they swallow the
-  router closing it (`"closed"`, a `!fatal`, a `net.NetError` with `sent`)
-  and re-throw everything else: a refusal, a session that never connected,
-  a network error before the command was sent, a timeout.
+  router closing it (`"closed"`, a `!fatal`, a `net.NetError`) after the
+  command was written, and re-throw everything else: a refusal, a client
+  that is not open, a network error while writing, a timeout. Sending and
+  reading are separate calls for that reason: `"closed"` from a client
+  closed earlier says nothing about the router. A connection the router
+  dropped unnoticed before the call still takes the write, so there the
+  command counts as sent.
 - **Streaming commands fold progress rows.** Ping, bandwidth test, fetch,
   update checks and the LTE and ethernet monitors read every reply row and
   merge them, later rows winning.
@@ -105,8 +120,7 @@ Out of scope:
   environment seeds the verbose flag at connect time.
 - **Options.** A call with optional settings takes one struct as its last
   parameter (`connectTLS(host, user, password, opts? as TLSOptions)`), whose
-  fields declare their defaults. The `xWith` functions with the settings as
-  arguments are deprecated aliases until 0.10.0. The firewall rule builders
+  fields declare their defaults. The firewall rule builders
   (`withSrcAddressList` and the like) build a value and are not options.
 - **One topic, one guide, one example.** Each topic has a guide in
   `docs/`, an example and a cheatsheet section (the L2TP, SSTP and OpenVPN™
@@ -180,7 +194,7 @@ nothing.
   `.proplist`), traps or drops chosen commands and records every sentence,
   so a test asserts what was sent; in its stateful mode `add`, `set`,
   `remove` and `move` change its rows, so a plan, apply and second plan run
-  end to end. About 840 tests in one overlay per
+  end to end. About 860 tests in one overlay per
   topic, run together through `src/routeros_test.j`.
 - `tools/check-extra.sh` checks every `mt.` call in the guides, the README
   and the examples against the code (existence and arity), since the shared

@@ -140,48 +140,6 @@ export func connectTLS(
 }
 
 /**
- * `connectTLS` with a CA certificate to trust.
- *
- * @param host {string}     router IP address or DNS name
- * @param user {string}     RouterOS user name
- * @param password {string} RouterOS password
- * @param caPem {string}    PEM text of the certificate to trust
- * @return {Client} an authenticated client
- * @throws {Error} as `connectTLS`, kind "routeros" also on an empty `caPem`
- * @deprecated use `connectTLS`; removed in 0.10.0
- */
-export func connectTLSWithCA(
-    host as string,
-    user as string,
-    password as string,
-    caPem as string) as Client {
-    ensurePemCertificate($caPem);
-    return connectTLS($host, $user, $password, TLSOptions{caPem: $caPem});
-}
-
-/**
- * `connectTLS` with a port and a CA certificate to trust.
- *
- * @param host {string}     router IP address or DNS name
- * @param port {int}        API TCP port, 1-65535
- * @param user {string}     RouterOS user name
- * @param password {string} RouterOS password
- * @param caPem {string}    PEM text of the certificate to trust
- * @return {Client} an authenticated client
- * @throws {Error} as `connectTLS`, kind "routeros" also on an empty `caPem`
- * @deprecated use `connectTLS`; removed in 0.10.0
- */
-export func connectWithCA(
-    host as string,
-    port as int,
-    user as string,
-    password as string,
-    caPem as string) as Client {
-    ensurePemCertificate($caPem);
-    return connectTLS($host, $user, $password, TLSOptions{port: $port, caPem: $caPem});
-}
-
-/**
  * Build the `mikrotik` TLS options for a CA certificate, validated.
  *
  * @param host {string}     router IP address or DNS name
@@ -204,36 +162,6 @@ func optionsWithCA(
     ensurePemCertificate($caPem);
     def o as mikrotik.Options init mikrotik.optionsTLS($host, $user, $password);
     return mikrotik.withCA(mikrotik.withPort($o, $port), encoding.encode("utf-8", $caPem));
-}
-
-/**
- * `connectTLS` or `connect` on an explicit port.
- *
- * @param host {string}     router IP address or DNS name
- * @param port {int}        API TCP port, 1-65535
- * @param user {string}     RouterOS user name
- * @param password {string} RouterOS password
- * @param tls {bool}        true for `connectTLS`, false for `connect`
- * @param allowInsecureAuth {bool} the option of `connect`; ignored with TLS
- * @return {Client} an authenticated client
- * @throws {Error} as `connectTLS` and `connect`
- * @deprecated use `connectTLS` or `connect`; removed in 0.10.0
- */
-export func connectWith(
-    host as string,
-    port as int,
-    user as string,
-    password as string,
-    tls as bool,
-    allowInsecureAuth as bool) as Client {
-    if ($tls) {
-        return connectTLS($host, $user, $password, TLSOptions{port: $port});
-    }
-    return connect(
-        $host,
-        $user,
-        $password,
-        ConnectOptions{port: $port, allowInsecureAuth: $allowInsecureAuth});
 }
 
 /**
@@ -588,6 +516,39 @@ func findRowByField(rows as list of map of string to string, key as string, valu
 }
 
 /**
+ * The one row whose property `key` equals `value`, like `findRowByField`,
+ * but a value several rows carry is refused instead of picking the first.
+ *
+ * @param rows {list of map of string to string} reply rows
+ * @param key {string}   property name to compare
+ * @param value {string} value to look for
+ * @param what {string}  what the value names, for the error message
+ *        (e.g. "firewall rule with the comment")
+ * @return {map of string to string} the matching row, or an empty map
+ * @throws {Error} kind "routeros" when more than one row matches
+ * @internal
+ */
+func onlyRowByField(
+    rows as list of map of string to string,
+    key as string,
+    value as string,
+    what as string) {
+    def count as int init 0;
+    if ($value != "") {
+        for (def row in $rows) {
+            if (rowValue($row, $key) == $value) {
+                $count = $count + 1;
+            }
+        }
+    }
+    if ($count > 1) {
+        raiseError("more than one " + $what + " \"" + $value + "\" (" + convert.toString($count) +
+            ") - pick the item by its id");
+    }
+    return findRowByField($rows, $key, $value);
+}
+
+/**
  * Resolve a name to an id under a path, throwing a friendly error when absent.
  *
  * @param c {Client}    an open client
@@ -778,6 +739,9 @@ func ensureIpAddress(address as string) {
     try {
         ipnet.parseAddress(strings.trim($address));
     } catch (e) {
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
         raiseError("\"" + $address + "\" is not a valid IP address");
     }
 }
@@ -831,6 +795,9 @@ func ensureCidr(cidr as string) {
     try {
         ipnet.parse(strings.trim($cidr));
     } catch (e) {
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
         raiseError("\"" + $cidr + "\" is not a valid network in CIDR form");
     }
 }
@@ -929,6 +896,9 @@ func isIpAddress(value as string) {
     try {
         ipnet.parseAddress(strings.trim($value));
     } catch (e) {
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
         return false;
     }
     return true;
@@ -951,6 +921,9 @@ func rowInt(row as map of string to string, key as string) {
     try {
         return convert.toInt($v);
     } catch (e) {
+        if ($e.kind != "convert") {
+            throw $e;
+        }
         return 0;
     }
 }
@@ -962,7 +935,8 @@ func rowInt(row as map of string to string, key as string) {
  * only the obviously broken is rejected.
  *
  * @param host {string} the candidate (already trimmed)
- * @throws {Error} kind "routeros" on an empty or space-containing host
+ * @throws {Error} kind "routeros" on an empty host, or one with spaces or
+ *                 control characters
  * @internal
  */
 func ensureHost(host as string) {
@@ -972,6 +946,9 @@ func ensureHost(host as string) {
     if (strings.contains($host, " ")) {
         raiseError("the target host must not contain spaces");
     }
+    if (hasControlChar($host)) {
+        raiseError("the target host must not contain control characters");
+    }
 }
 
 /**
@@ -980,15 +957,16 @@ func ensureHost(host as string) {
  * Comments are the deck's stable handle on the ordered tables (a rule's
  * id changes when it is re-added, its comment does not), so the
  * *ByComment verbs all funnel through here. The router filters on the
- * comment; an empty comment is refused.
+ * comment; an empty comment is refused, and so is one that several items
+ * carry, since RouterOS does not keep comments unique.
  *
  * @param c {Client}       an open client
  * @param path {string}    the list path to search
  * @param comment {string} the comment to look for
  * @param what {string}    noun for the error message (e.g. "firewall rule")
  * @return {string} the item id
- * @throws {Error} kind "routeros" on an empty comment or when nothing
- *                 carries it
+ * @throws {Error} kind "routeros" on an empty comment, or when nothing or
+ *                 more than one item carries it
  * @internal
  */
 func requiredIdByComment(c as Client, path as string, comment as string, what as string) {
@@ -1001,7 +979,11 @@ func requiredIdByComment(c as Client, path as string, comment as string, what as
         apiPath($path),
         [".id", "comment"],
         ["?comment=" + $comment]);
-    def row as map of string to string init findRowByField($rows, "comment", $comment);
+    def row as map of string to string init onlyRowByField(
+        $rows,
+        "comment",
+        $comment,
+        $what + " with the comment");
     if (len($row) == 0) {
         raiseError("no " + $what + " with the comment \"" + $comment + "\" was found");
     }
@@ -1103,6 +1085,49 @@ func apiTalk(c as Client, command as string, attrs as map of string to string) {
     def rows as list of map of string to string init mikrotik.talk($c.session, $command, $attrs);
     logRows($c, $rows);
     return $rows;
+}
+
+# Limit of apiAwaitEnd in ms: the time `mikrotik` gives any other reply.
+def const END_TIMEOUT_MS as int init 300000;
+
+/**
+ * Send a command without reading its reply, logging it first when the
+ * client is verbose.
+ *
+ * An error thrown here means the command did not go out whole; `apiAwaitEnd`
+ * reads the reply. Only `runSystemCommand` needs the two apart.
+ *
+ * @param c {Client}       an open client
+ * @param command {string} the full RouterOS command path
+ * @return {string} the tag of the reply, for `apiAwaitEnd`
+ * @internal
+ */
+func apiSend(c as Client, command as string) {
+    def none as map of string to string init {};
+    logCommand($c, $command, $none);
+    return mikrotik.listen($c.session, $command, $none);
+}
+
+/**
+ * Read the reply of a command sent with `apiSend` to its end.
+ *
+ * @param c {Client}   an open client
+ * @param tag {string} the tag `apiSend` returned
+ * @throws {Error} kind "mikrotik" when the router refuses the command,
+ *         "timeout" when it stays silent or the reply does not end in time
+ * @internal
+ */
+func apiAwaitEnd(c as Client, tag as string) {
+    def start as time.Time init time.now();
+    while (len(mikrotik.receiveReply($c.session, $tag)) > 0) {
+        if (time.milliseconds(time.sub(time.now(), $start)) > END_TIMEOUT_MS) {
+            throw Error{
+                kind: "timeout",
+                message: "routeros: the command did not finish within " +
+                    convert.toString(END_TIMEOUT_MS // 1000) + " seconds"
+            };
+        }
+    }
 }
 
 /**

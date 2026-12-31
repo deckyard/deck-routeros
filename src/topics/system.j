@@ -198,7 +198,7 @@ export func downloadUpdates(c as Client) as UpdateStatus {
  * @throws {Error} kind "mikrotik" when the router refuses (e.g. no
  *                 update reachable); the connection closing after the
  *                 command was sent is expected and swallowed, any other
- *                 transport error (never connected, not sent) is thrown
+ *                 transport error (client not open, not sent) is thrown
  */
 export func installUpdates(c as Client) as null {
     runSystemCommand($c, SYSTEM_UPDATE_PATH + "/install");
@@ -240,7 +240,7 @@ export func upgradeRouterboard(c as Client) as null {
  * @throws {Error} kind "mikrotik" when the router refuses (e.g. the
  *                 user lacks the reboot policy); the connection closing
  *                 after the command was sent is expected and swallowed,
- *                 any other transport error (never connected, not sent)
+ *                 any other transport error (client not open, not sent)
  *                 is thrown
  */
 export func reboot(c as Client) as null {
@@ -257,7 +257,7 @@ export func reboot(c as Client) as null {
  * @throws {Error} kind "mikrotik" when the router refuses; the
  *                 connection closing after the command was sent is
  *                 expected and swallowed, any other transport error
- *                 (never connected, not sent) is thrown
+ *                 (client not open, not sent) is thrown
  */
 export func shutdown(c as Client) as null {
     runSystemCommand($c, "/system/shutdown");
@@ -266,12 +266,12 @@ export func shutdown(c as Client) as null {
 /**
  * Run a command that takes the router down (reboot, shutdown, install).
  *
- * The connection dropping is what success looks like, so the router
- * closing it (kind "closed"), a `!fatal` (the router announcing the
- * close) and a `net.NetError` whose request was sent count as done. Every
- * other failure is re-thrown: a `!trap` (bad policy, refused command), a
- * session that never connected, a network error before the command was
- * sent, a timeout, a cap.
+ * The connection dropping is what success looks like, so once the command
+ * was written the router closing it (kind "closed"), a `!fatal` (the router
+ * announcing the close) and a `net.NetError` count as done. Every other
+ * failure is re-thrown: a `!trap` (bad policy, refused command), a session
+ * that never connected or is closed, a network error while the command was
+ * written, a timeout, a cap.
  *
  * @param c {Client}       an open client
  * @param command {string} the command path (e.g. "/system/reboot")
@@ -280,51 +280,33 @@ export func shutdown(c as Client) as null {
  * @internal
  */
 func runSystemCommand(c as Client, command as string) {
-    def none as map of string to string init {};
+    # A failure to send, outside the try: the router did not get the command.
+    def tag as string init apiSend($c, $command);
     try {
-        apiRun($c, $command, $none);
+        apiAwaitEnd($c, $tag);
     } catch (e) {
-        if ($c.session.socket.id == 0) {
-            # A zero-value session never connected: nothing was sent.
-            throw $e;
-        }
         def reply as string init "";
         if ($e.kind == "mikrotik") {
             $reply = $e.reply;
         }
-        def sent as bool init false;
-        if ($e.kind == "net") {
-            $sent = $e.sent;
-        }
-        if (not droppedAfterSend($e.kind, $reply, $sent)) {
+        if (not droppedAfterSend($e.kind, $reply)) {
             throw $e;
         }
     }
 }
 
 /**
- * Whether a failure of a reboot-style command means the router went down
- * after receiving it.
+ * Whether a failure to read the reply of a reboot-style command means the
+ * router went down after receiving it.
  *
  * @param kind {string}  the error kind
  * @param reply {string} a "mikrotik" error's reply ("trap" / "fatal"), ""
  *        for another kind
- * @param sent {bool}    a "net" error's `sent` flag, false for another kind
- * @return {bool} true for "closed", a `!fatal`, or a NetError after the
- *         request was sent
+ * @return {bool} true for "closed", "net" and a `!fatal`
  * @internal
  */
-func droppedAfterSend(kind as string, reply as string, sent as bool) {
-    if ($kind == "closed") {
-        return true;
-    }
-    if ($kind == "mikrotik") {
-        return $reply == "fatal";
-    }
-    if ($kind == "net") {
-        return $sent;
-    }
-    return false;
+func droppedAfterSend(kind as string, reply as string) {
+    return $kind == "closed" or $kind == "net" or ($kind == "mikrotik" and $reply == "fatal");
 }
 
 /**

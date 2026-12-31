@@ -151,7 +151,9 @@ func subjectAltNameFor(commonName as string) {
         ipnet.parseAddress($name);
         return "IP:" + $name;
     } catch (e) {
-        return "DNS:" + $name;
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
     }
     return "DNS:" + $name;
 }

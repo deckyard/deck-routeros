@@ -469,18 +469,18 @@ func testTruthyWordRejectsEverythingElse() {
 # Verbs: local validation before any I/O
 
 func failConnectWithPortZero() {
-    connectWith("192.168.88.1", 0, "admin", "secret", false, true);
+    connect("192.168.88.1", "admin", "secret", ConnectOptions{port: 0, allowInsecureAuth: true});
 }
 
-func testConnectWithRejectsPortZero() {
+func testConnectRejectsPortZero() {
     testing.assertThrows("failConnectWithPortZero", "routeros");
 }
 
 func failConnectWithPortTooBig() {
-    connectWith("192.168.88.1", 70000, "admin", "secret", true, false);
+    connectTLS("192.168.88.1", "admin", "secret", TLSOptions{port: 70000});
 }
 
-func testConnectWithRejectsPortTooBig() {
+func testConnectTLSRejectsPortTooBig() {
     testing.assertThrows("failConnectWithPortTooBig", "routeros");
 }
 
@@ -492,14 +492,6 @@ func testConnectRefusesPlainLogin() {
     testing.assertThrows("failConnectPlain", "routeros");
 }
 
-func failConnectWithPlainNotAllowed() {
-    connectWith("192.168.88.1", 8728, "admin", "secret", false, false);
-}
-
-func testConnectWithRefusesPlainWithoutAllowInsecureAuth() {
-    testing.assertThrows("failConnectWithPlainNotAllowed", "routeros");
-}
-
 # A plain login opted into gets past mikrotik's own plain-TCP refusal (kind
 # "mikrotik") to the dial. The port was free a moment ago and is closed
 # again, so the local kernel refuses it and nothing leaves the machine: kind
@@ -508,10 +500,10 @@ func failConnectWithPlainAllowed() {
     def listener as net.Listener init net.listen("127.0.0.1:0");
     def port as int init convert.toInt(strings.split(net.address($listener), ":")[1]);
     net.close($listener);
-    connectWith("127.0.0.1", $port, "admin", "secret", false, true);
+    connect("127.0.0.1", "admin", "secret", ConnectOptions{port: $port, allowInsecureAuth: true});
 }
 
-func testConnectWithPlainAllowedPassesMikrotiksRefusal() {
+func testConnectPlainAllowedPassesMikrotiksRefusal() {
     testing.assertThrows("failConnectWithPlainAllowed", "net");
 }
 
@@ -634,20 +626,19 @@ func testOptionsWithCACarryTheCertificate() {
     testing.assertEqual(encoding.decode("utf-8", $o.caCert), TEST_CA_PEM);
 }
 
-func failConnectTLSWithCANoPem() {
-    connectTLSWithCA("192.168.88.1", "admin", "secret", "");
-}
-
 func failConnectTLSWithCAKeyOnly() {
-    connectTLSWithCA("192.168.88.1", "admin", "secret", "-----BEGIN PRIVATE KEY-----\n");
+    connectTLS(
+        "192.168.88.1",
+        "admin",
+        "secret",
+        TLSOptions{caPem: "-----BEGIN PRIVATE KEY-----\n"});
 }
 
 func failConnectWithCAPortZero() {
-    connectWithCA("192.168.88.1", 0, "admin", "secret", TEST_CA_PEM);
+    connectTLS("192.168.88.1", "admin", "secret", TLSOptions{port: 0, caPem: TEST_CA_PEM});
 }
 
 func testConnectWithCAValidatesBeforeDialling() {
-    testing.assertThrows("failConnectTLSWithCANoPem", "routeros");
     testing.assertThrows("failConnectTLSWithCAKeyOnly", "routeros");
     testing.assertThrows("failConnectWithCAPortZero", "routeros");
 }
@@ -889,4 +880,46 @@ func testConnectOptionDefaults() {
     testing.assertEqual($secure.caPem, "");
     testing.assertEqual($plain.port, 8728);
     testing.assertFalse($plain.allowInsecureAuth);
+}
+
+# The parser helpers answer for a parse failure only.
+func testParserHelpersKeepTheirAnswer() {
+    testing.assertFalse(isIpAddress("example.org"));
+    testing.assertEqual(rowInt({"n": "many"}, "n"), 0);
+    testing.assertEqual(rowInt({"n": "99999999999999999999"}, "n"), 0);
+    testing.assertEqual(canonicalNetwork("10.0.0.0/99"), "");
+    testing.assertEqual(sourceNetwork("nowhere"), "");
+    testing.assertEqual(subjectAltNameFor("example.org"), "DNS:example.org");
+}
+
+# The kind one of them throws in a task that uses up its allocation budget.
+func parserLimitKind(which as int) {
+    def t as task of string init spawn {
+        task.setAllocBudget(1);
+        try {
+            if ($which == 0) {
+                ensureIpAddress("10.0.0.1");
+            } elseif ($which == 1) {
+                ensureCidr("10.0.0.0/24");
+            } elseif ($which == 2) {
+                isIpAddress("10.0.0.1");
+            } elseif ($which == 3) {
+                canonicalNetwork("10.0.0.0/24");
+            } elseif ($which == 4) {
+                sourceNetwork("10.0.0.1");
+            } else {
+                subjectAltNameFor("10.0.0.1");
+            }
+        } catch (e) {
+            return $e.kind;
+        }
+        return "";
+    };
+    return task.wait($t);
+}
+
+func testParserHelpersPassLimitOn() {
+    for (def which in 0..6) {
+        testing.assertEqual(parserLimitKind($which), "limit");
+    }
 }

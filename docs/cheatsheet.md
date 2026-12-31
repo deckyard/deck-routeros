@@ -22,9 +22,6 @@ Guide: [Core](core.md).
 |---|---|---|
 | `connect(host, user, password, opts? as ConnectOptions)` | `Client` | the plain api service, port 8728, password in clear text; a `routeros` error, nothing dialled, unless `allowInsecureAuth` is true |
 | `connectTLS(host, user, password, opts? as TLSOptions)` | `Client` | api-ssl, port 8729, the recommended way in; the certificate is verified against the system roots or `caPem` and must name the host in its SAN; `MT_VERBOSE` seeds the verbose flag |
-| `connectTLSWithCA(host, user, password, caPem)` | `Client` | Deprecated for `connectTLS`, removed in 0.10.0 |
-| `connectWithCA(host, port, user, password, caPem)` | `Client` | Deprecated for `connectTLS`, removed in 0.10.0 |
-| `connectWith(host, port, user, password, tls, allowInsecureAuth)` | `Client` | Deprecated for `connectTLS` and `connect`, removed in 0.10.0 |
 | `disconnect(c)` | | close the session; the client is unusable afterwards |
 | `getAll(c, path)` | `list of map of string to string` | every item under any list path, one property map each |
 | `add(c, path, attrs)` | `string` | create an item; returns its id (e.g. `"*3"`) |
@@ -113,6 +110,7 @@ Guide: [Infrastructure as code](iac.md).
 | `attrs as map of string to string` | add: the whole row; set: the new values |
 | `old as map of string to string` | set: the values before; an applied move: `"before"`, the id it stood before |
 | `beforeKey as string` | move: the key of the row it goes before |
+| `blind as list of string` | set: the secret properties whose old value the router did not send |
 
 ### `Plan`
 
@@ -131,7 +129,7 @@ Guide: [Infrastructure as code](iac.md).
 | `ok as bool` | every change was applied |
 | `done as list of Change` | the applied changes |
 | `undone as list of Change` | after a failure, the changes undone |
-| `notUndone as list of Change` | after a failure, what is or may be in place: the failed step if its answer was lost, removes, failed undo steps |
+| `notUndone as list of Change` | after a failure, what is or may be in place: the failed step if its answer was lost, every change once a remove was applied, failed undo steps, sets with a `blind` secret |
 | `errorKind as string` | the failure's kind, `""` when ok |
 | `errorMessage as string` | the failure's message, `""` when ok |
 
@@ -621,9 +619,9 @@ Guide: [Firewall (filter rules)](firewall.md).
 | `firewallRules(c)` | `list of FirewallRule` | All filter rules, ids set. |
 | `addFirewallRule(c, rule)` | `string` | Appends to the chain. Rejects a port match without a protocol. Returns the id. |
 | `removeFirewallRule(c, id)` |  | By id. |
-| `removeFirewallRuleByComment(c, comment)` |  | Throws on an empty comment or when no rule carries it. |
-| `enableFirewallRuleByComment(c, comment)` |  | Throws on an empty comment or when no rule carries it. |
-| `disableFirewallRuleByComment(c, comment)` |  | Keeps the rule; throws on an empty comment or when no rule carries it. |
+| `removeFirewallRuleByComment(c, comment)` |  | Throws on an empty comment or when no rule or several carry it. |
+| `enableFirewallRuleByComment(c, comment)` |  | Throws on an empty comment or when no rule or several carry it. |
+| `disableFirewallRuleByComment(c, comment)` |  | Keeps the rule; throws on an empty comment or when no rule or several carry it. |
 | `moveFirewallRule(c, id, beforeId)` |  | Place `id` directly above `beforeId`; "" for the bottom. Rejects a self-move. |
 | `moveFirewallRuleByComment(c, comment, beforeComment)` |  | `moveFirewallRule` by comments; "" for the bottom. |
 | `allowService(c, protocol, port, comment)` | `string` | Input-chain accept for one port (1-65535), appended. Returns the id. |
@@ -674,7 +672,7 @@ Guide: [NAT](nat.md).
 | `forwardPort(c, protocol, publicPort, toAddress, toPort, comment)` | `string` | dst-nat to the router's own addresses (`dst-address-type=local`) from any interface; `protocol` tcp or udp only, ports 1-65535, `toAddress` an IP; not idempotent; the forward chain must also accept the traffic |
 | `forwardPortOn(c, inInterface, protocol, publicPort, toAddress, toPort, comment)` | `string` | as `forwardPort`, matching only `inInterface` (use the WAN); the interface is looked up first |
 | `removeNatRule(c, id)` |  | delete by id |
-| `removeNatRuleByComment(c, comment)` |  | delete by comment |
+| `removeNatRuleByComment(c, comment)` |  | delete by comment; throws when several rules carry it |
 | `enableNatRuleByComment(c, comment)` |  | enable by comment |
 | `disableNatRuleByComment(c, comment)` |  | disable by comment; the rule is kept |
 | `moveNatRule(c, id, beforeId)` |  | place above `beforeId`; `""` = bottom; a self-move is rejected |
@@ -765,7 +763,7 @@ Guide: [Firewall raw (pre-conntrack)](raw.md).
 | `addRawRule(c, rule)` | `string` | append a firewall-builder rule; raw takes chains prerouting/output and actions accept/drop/notrack, checked by the router (kind "mikrotik") |
 | `dropRawAddressList(c, listName, comment)` | `string` | drop a source address list in prerouting |
 | `removeRawRule(c, id)` |  | delete by id |
-| `removeRawRuleByComment(c, comment)` |  | delete by comment |
+| `removeRawRuleByComment(c, comment)` |  | delete by comment; throws when several rules carry it |
 | `moveRawRule(c, id, beforeId)` |  | place above `beforeId`; `""` = bottom |
 | `moveRawRuleByComment(c, comment, beforeComment)` |  | same, by comment handles |
 
@@ -938,7 +936,6 @@ Guide: [DHCP](dhcp.md).
 | `removeLeaseByMac(c, mac)` | | Throws on a malformed MAC or when no lease has it. |
 | `dhcpClients(c)` | `list of DhcpClient` | All DHCP clients with lease state. |
 | `setupWan(c, interfaceName, opts? as WanOptions)` | `string` | DHCP client on the WAN; adopts the ISP's route and DNS unless declined. Idempotent by interface: an existing client is returned untouched. |
-| `setupWanWith(c, interfaceName, usePeerDns, addDefaultRoute)` | `string` | Deprecated for `setupWan`, removed in 0.10.0 |
 | `wanStatus(c, interfaceName)` | `DhcpClient` | Check `bound`. Throws when no DHCP client runs there. |
 | `renewWan(c, interfaceName)` | | DHCP renew now. |
 | `removeDhcpClient(c, interfaceName)` | | The uplink loses its address, route and DNS. |
@@ -1116,7 +1113,6 @@ Guide: [IPv6](ipv6.md).
 | `ipv6Addresses(c)` | `list of Ipv6Address` | Static and dynamic; check `dynamic`. |
 | `ipv6AddressesOn(c, interfaceName)` | `list of Ipv6Address` | Filtered by exact interface name. |
 | `addIpv6Address(c, cidr, interfaceName, opts? as Ipv6AddressOptions)` | `string` | Static IPv6 address (IPv4 CIDR rejected), advertised in RAs unless `advertise` is false; SLAAC needs a /64. |
-| `addIpv6AddressWith(c, cidr, interfaceName, advertise, eui64)` | `string` | Deprecated for `addIpv6Address`, removed in 0.10.0 |
 | `removeIpv6Address(c, cidr)` | | Matched by value (case, zero compression ignored), an EUI-64 row also by its prefix; refuses dynamic addresses. |
 | `ipv6Nd(c)` | `list of Ipv6Nd` | Neighbor-discovery (RA) entries. |
 | `advertiseIpv6On(c, interfaceName)` | `string` | Enables or creates the interface's RA entry. Idempotent. |
@@ -1222,7 +1218,7 @@ Guide: [Hotspot](hotspot.md).
 | `addHotspotVoucher(c, name, password, uptimeLimit, comment)` | `string` | Connect-time limit: "4h", "1d", "1d12h" or "HH:MM:SS". Throws when the login exists. |
 | `removeHotspotUser(c, name)` | | Throws when no such login exists. |
 | `hotspotActive(c)` | `list of HotspotSession` | Logged-in guests with byte counters. |
-| `kickHotspotUser(c, user)` | | Throws when the login has no session. |
+| `kickHotspotUser(c, user)` | | Ends every session of the login; throws when it has none. |
 | `bypassHotspotMac(c, mac, comment)` | `string` | Device skips the portal. Idempotent by MAC; refuses a MAC with a blocked or regular binding. |
 | `removeHotspotBypass(c, mac)` | | Removes only a `bypassed` binding; throws when none exists for the MAC. |
 | `allowBeforeLogin(c, dstHost, comment)` | `string` | Walled-garden host; wildcards like "*.example.org" work. Idempotent by host. |
@@ -1386,7 +1382,7 @@ Guide: [RADIUS](radius.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `radiusServers(c)` | `list of RadiusServer` | All configured servers. |
-| `addRadiusServer(c, address, secret, services, comment)` | `string` | IP address only; non-empty secret; services from login, ppp, hotspot, wireless, dhcp, ipsec, dot1x. Idempotent by address: an existing entry is returned unchanged. |
+| `addRadiusServer(c, address, secret, services, comment)` | `string` | IP address only; non-empty secret; services from login, ppp, hotspot, wireless, dhcp, ipsec, dot1x. Existing address: sets the secret, and services and comment that differ. |
 | `removeRadiusServer(c, address)` | | Throws when no server has that address. |
 
 | Constant | Value |
@@ -1523,7 +1519,6 @@ Guide: [Static routes](routing.md).
 |---|---|---|
 | `routes(c)` | `list of Route` | Static, connected and dynamic routes; filter on `dynamic`. The whole table in one reply: kind `"limit"` on a BGP-sized table. |
 | `addRoute(c, dstAddress, gateway, comment, opts? as RouteOptions)` | `string` | IPv4; the gateway is an IP address or an interface name; `distance` 1-255, lower wins |
-| `addRouteWithDistance(c, dstAddress, gateway, distance, comment)` | `string` | Deprecated for `addRoute`, removed in 0.10.0 |
 | `addDefaultRoute(c, gateway, comment)` | `string` | Route to `DEFAULT_ROUTE`. |
 | `removeRoute(c, dstAddress)` | - | First static route to that network (compared canonically, queried by destination); dynamic routes are skipped. |
 | `enableRoute(c, dstAddress)` | - | First static route to the destination. |
@@ -1631,7 +1626,7 @@ Guide: [WireGuard™ VPN tunnels](wireguard.md).
 | `wireguardPeers(c)` | `list of WireguardPeer` | Peers of all interfaces. A handshake within about 2 minutes means alive. Empty on v6; other failures are thrown. |
 | `addWireguardPeer(c, interfaceName, publicKey, allowedAddress, comment)` | `string` | Peer that dials in. Key: 44 base64 characters ending in `=`, decoding to 32 bytes. Every allowed-address entry needs a prefix (`/32` for one device). |
 | `connectWireguard(c, interfaceName, publicKey, endpointHost, endpointPort, allowedAddress, comment)` | `string` | Peer the router dials, with 25 s persistent keepalive. Host: IP or DNS name; port 1-65535. |
-| `removeWireguardPeerByComment(c, comment)` | - | Throws when no peer carries the comment. |
+| `removeWireguardPeerByComment(c, comment)` | - | Throws when no peer or several carry the comment. |
 | `removeWireguard(c, name)` | - | Removes every static IP address on the interface, the `"wireguard: <name>"` firewall rule, and the interface with its peers. |
 | `enableWireguard(c, name)` | - | All tunnels of the interface up. |
 | `disableWireguard(c, name)` | - | All tunnels of the interface down. |
@@ -1858,7 +1853,6 @@ Guide: [Remote-access VPN](vpn.md).
 | `disableSstpServer(c)` |  | Also removes its firewall accept. |
 | `sstpClients(c)` | `list of SstpClient` | Dial-out tunnels. |
 | `addSstpClient(c, name, serverAddress, user, password, opts? as VpnClientOptions)` | `string` | Sets `verify-server-certificate=yes` (the server's CA must be in the router's store) unless told not to. Throws on an empty or spaced name, user or server, or an empty password. Existing name: returns its id. |
-| `addSstpClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | Deprecated for `addSstpClient`, removed in 0.10.0 |
 | `removeSstpClient(c, name)` |  | Throws when no client has that name. |
 
 | Constant | Value |
@@ -1910,7 +1904,6 @@ Guide: [Remote-access VPN](vpn.md).
 | `disableOvpnServer(c)` |  | Also removes its firewall accept. |
 | `ovpnClients(c)` | `list of OvpnClient` | Dial-out tunnels. |
 | `addOvpnClient(c, name, serverAddress, user, password, opts? as VpnClientOptions)` | `string` | As `addSstpClient`, with the same options. |
-| `addOvpnClientWith(c, name, serverAddress, user, password, verifyServerCertificate)` | `string` | Deprecated for `addOvpnClient`, removed in 0.10.0 |
 | `removeOvpnClient(c, name)` |  | Throws when no client has that name. |
 
 | Constant | Value |
@@ -2009,7 +2002,7 @@ Guide: [Traffic flow (NetFlow™ / IPFIX)](trafficflow.md).
 | `flowTargets(c)` | `list of FlowTarget` | The collectors. |
 | `enableTrafficFlow(c)` |  | All interfaces. Exports nothing until a target exists. |
 | `disableTrafficFlow(c)` |  | Targets are kept. |
-| `addFlowTarget(c, address, port, version)` | `string` | Collector must be an IP; version `"1"`, `"5"`, `"9"` or `"ipfix"` (any case, sent as `IPFIX`); sets `dst-address` and `port`. Existing address and port: returns its id. |
+| `addFlowTarget(c, address, port, version)` | `string` | Collector must be an IP; version `"1"`, `"5"`, `"9"` or `"ipfix"` (any case, sent as `IPFIX`); sets `dst-address` and `port`. Existing address and port: sets the version when it differs. |
 | `removeFlowTarget(c, address)` |  | First target with that address; throws when none. |
 
 | Constant | Value |
@@ -2045,9 +2038,8 @@ Guide: [Netwatch](netwatch.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `netwatchHosts(c)` | `list of NetwatchHost` | Every watched host with state. |
-| `watchHost(c, host, comment, opts? as WatchOptions)` | `string` | Returns the id. Router default interval unless `interval` is set. Idempotent per host: an existing entry is returned unchanged. |
-| `watchHostWith(c, host, interval, comment)` | `string` | Deprecated for `watchHost`, removed in 0.10.0 |
-| `watchHostScripted(c, host, downScript, upScript, comment)` | `string` | RouterOS scripts run on each down / up transition; at least one required. Idempotent like `watchHost`. |
+| `watchHost(c, host, comment, opts? as WatchOptions)` | `string` | Returns the id. Router default interval unless `interval` is set. Watched host: sets the interval and comment given here when they differ. |
+| `watchHostScripted(c, host, downScript, upScript, comment)` | `string` | RouterOS scripts run on each down / up transition; at least one required. Watched host: replaces the scripts given here. |
 | `hostStatus(c, host)` | `NetwatchHost` | Throws `routeros` when the host is not watched. |
 | `downHosts(c)` | `list of NetwatchHost` | Hosts with status "down"; "unknown" (not probed yet) is excluded. |
 | `unwatchHost(c, host)` |  | Removes the entry. |
@@ -2234,7 +2226,7 @@ Guide: [Router users](users.md).
 | `addUser(c, name, password, group)` | `string` | group must exist, name must not; password non-empty and write-only |
 | `setUserPassword(c, name, password)` |  | existing sessions stay alive; empty password rejected |
 | `setUserGroup(c, name, group)` |  | refuses the session's own account; group must exist |
-| `restrictUser(c, name, addresses)` |  | IPs and/or CIDRs, comma-separated; "" lifts; applies to new logins |
+| `restrictUser(c, name, addresses)` |  | IPs and/or CIDRs, comma-separated; "" lifts; applies to new logins; refuses the session's own account unless "" |
 | `removeUser(c, name)` |  | refuses the session's own account |
 | `enableUser(c, name)` |  | unknown user rejected |
 | `disableUser(c, name)` |  | refuses the session's own account |
@@ -2327,7 +2319,6 @@ Guide: [Files & backups](files.md).
 |---|---|---|
 | `files(c)` | `list of RouterFile` | files and directories on the router's storage; contents are not read |
 | `saveBackup(c, name, opts? as BackupOptions)` |  | writes `<name>.backup`, checks it appeared; without `password` unencrypted, holds secrets |
-| `saveBackupWith(c, name, password)` |  | Deprecated for `saveBackup`, removed in 0.10.0 |
 | `readFileText(c, name)` | `string` | small files only (a few KB); "" when too large to expose |
 | `writeFileText(c, name, contents)` |  | creates or overwrites; RouterOS v7 |
 | `removeFile(c, name)` |  | unknown file rejected |
@@ -2525,17 +2516,14 @@ Guide: [Tools](tools.md).
 | Function | Returns | Notes |
 |---|---|---|
 | `ping(c, host, opts? as PingOptions)` | `PingResult` | 4 probes unless `count` (1-100) is set; from the router. |
-| `pingWith(c, host, count)` | `PingResult` | Deprecated for `ping`, removed in 0.10.0 |
 | `isReachable(c, host)` | `bool` | `ping(...).reachable`. |
-| `bandwidthTest(c, host, seconds, direction, opts? as BandwidthOptions)` | `BandwidthResult` | Against a btest server; 1-300 s; "receive", "transmit" or "both". Saturates the link. |
-| `bandwidthTestWith(c, host, seconds, direction, user, password)` | `BandwidthResult` | Deprecated for `bandwidthTest`, removed in 0.10.0 |
+| `bandwidthTest(c, host, seconds, direction, opts? as BandwidthOptions)` | `BandwidthResult` | Against a btest server; 1-240 s; "receive", "transmit" or "both". Saturates the link. |
 | `traceroute(c, host)` | `list of TracerouteHop` | One probe per hop. |
 | `fetchUrl(c, url)` | `FetchResult` | URL must start with `http://` or `https://`; body in `data`; https checks the certificate (`check-certificate=yes-without-crl`). |
 | `downloadFile(c, url, fileName)` | `FetchResult` | Saves to router storage; file name without spaces; URL and certificate check as `fetchUrl`. |
 | `configureEmail(c, server, port, from, user, password, opts? as EmailOptions)` |  | Empty user / password are not sent; the TLS mode stays unless `tls` is set. Writes the pre-7.12 or 7.12+ property names, whichever the router has. |
-| `configureEmailWith(c, server, port, from, user, password, tls)` |  | Deprecated for `configureEmail`, removed in 0.10.0 |
 | `emailSettings(c)` | `EmailSettings` | No password: RouterOS stores it write-only. |
-| `sendEmail(c, recipient, subject, body)` |  | Needs `configureEmail` first. SMTP failure is `mikrotik`. |
+| `sendEmail(c, recipient, subject, body)` |  | Needs `configureEmail` first. No control characters in recipient or subject. SMTP failure is `mikrotik`. |
 
 | Constant | Value |
 |---|---|
@@ -2644,9 +2632,9 @@ Guide: [Containers](container.md).
 |---|---|---|
 | `containers(c)` | `list of Container` | Every container; `name` is the comment `addContainer` set. |
 | `addContainer(c, name, remoteImage, interfaceName, rootDir)` | `string` | Returns the id. Needs the container package, device-mode enable, an existing veth and storage. `name` is stored as the comment. |
-| `startContainer(c, name)` |  | By comment, else image tag; empty name refused. |
-| `stopContainer(c, name)` |  | By comment, else image tag; empty name refused. |
-| `removeContainer(c, name)` |  | Also deletes its extracted filesystem. By comment, else image tag; empty name refused. |
+| `startContainer(c, name)` |  | By comment, else image tag; an empty name, or one that fits several containers, is refused. |
+| `stopContainer(c, name)` |  | By comment, else image tag; an empty name, or one that fits several containers, is refused. |
+| `removeContainer(c, name)` |  | Also deletes its extracted filesystem. By comment, else image tag; an empty name, or one that fits several containers, is refused. |
 | `containerEnvs(c)` | `list of ContainerEnv` | Variables of every env list. |
 | `addContainerEnv(c, listName, key, value)` | `string` | Returns the id. Always adds; clear the list first on a re-run. |
 | `removeContainerEnvList(c, listName)` | `int` | Deletes every variable in the list, up to 100 per command; returns the count. |

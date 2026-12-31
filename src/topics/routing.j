@@ -144,28 +144,6 @@ export func addRoute(
 }
 
 /**
- * `addRoute` with the distance as an argument.
- *
- * @param c {Client}          an open client
- * @param dstAddress {string} destination network in CIDR
- * @param gateway {string}    next hop, IP address or interface name
- * @param distance {int}      route preference, 1-255
- * @param comment {string}    comment, "" for none
- * @return {string} the RouterOS id of the new route
- * @throws {Error} as `addRoute`, kind "routeros" also on a distance of 0
- * @deprecated use `addRoute`; removed in 0.10.0
- */
-export func addRouteWithDistance(
-    c as Client,
-    dstAddress as string,
-    gateway as string,
-    distance as int,
-    comment as string) as string {
-    ensureDistance($distance);
-    return addRoute($c, $dstAddress, $gateway, $comment, RouteOptions{distance: $distance});
-}
-
-/**
  * Add the default route (`DEFAULT_ROUTE`, "0.0.0.0/0"), used by all
  * traffic without a more specific route. The gateway is normally the
  * ISP's router.
@@ -341,6 +319,9 @@ func canonicalNetwork(cidr as string) {
     try {
         return ipnet.networkString(ipnet.parse(strings.trim($cidr)));
     } catch (e) {
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
         return "";
     }
 }
@@ -378,6 +359,9 @@ func sourceNetwork(src as string) {
         }
         return canonicalNetwork($s + "/128");
     } catch (e) {
+        if ($e.kind != "ipnet") {
+            throw $e;
+        }
         return "";
     }
 }

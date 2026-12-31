@@ -17,14 +17,15 @@
 #   removeArpEntry($c, "10.0.0.5");
 #   def log as list of string init fakeLog($c, $f);
 
-# The script: rows per list path, traps per command, commands that drop the
-# connection, commands that go unanswered; a stateful fake applies `add`,
+# The script: rows per list path, traps per command (or per whole sentence,
+# "/user/remove =.id=*2"), commands that drop or reset the connection, commands that go unanswered; a stateful fake applies `add`,
 # `set`, `remove` and `move` to its rows, so a later print sees them.
 def struct FakeRouter {
     rows as map of string to list of map of string to string,
     trapCategories as map of string to string,
     trapMessages as map of string to string,
     closeOn as list of string,
+    resetOn as list of string,
     silentOn as list of string,
     stateful as bool
 };
@@ -47,6 +48,7 @@ func fakeRouter() {
         trapCategories: $texts,
         trapMessages: $texts,
         closeOn: [],
+        resetOn: [],
         silentOn: [],
         stateful: false
     };
@@ -70,6 +72,11 @@ func fakeWithTrap(r as FakeRouter, command as string, category as string, messag
 
 func fakeWithClose(r as FakeRouter, command as string) {
     $r.closeOn[] = $command;
+    return $r;
+}
+
+func fakeWithReset(r as FakeRouter, command as string) {
+    $r.resetOn[] = $command;
     return $r;
 }
 
@@ -127,7 +134,7 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
         try {
             $words = fakeReadSentence($conn);
         } catch (e) {
-            if ($e.kind != "timeout" and $e.kind != "closed") {
+            if (not lists.contains(["timeout", "closed", "net"], $e.kind)) {
                 throw $e;
             }
         }
@@ -135,22 +142,36 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
             net.close($conn);
             return $log;
         }
+        # A tagged command gets its tag on every reply; the log leaves it out.
+        def tags as list of string init [];
+        if (strings.startsWith($words[len($words) - 1], ".tag=")) {
+            $tags[] = $words[len($words) - 1];
+            $words = $words[..len($words) - 1];
+        }
         $log[] = strings.join($words, " ");
         def cmd as string init $words[0];
         if (lists.contains($r.closeOn, $cmd)) {
             net.close($conn);
             return $log;
         }
+        if (lists.contains($r.resetOn, $cmd)) {
+            net.abort($conn);
+            return $log;
+        }
         if (lists.contains($r.silentOn, $cmd)) {
             continue;
         }
-        if (maps.has($r.trapMessages, $cmd)) {
-            def trap as list of string init ["!trap", "=message=" + $r.trapMessages[$cmd]];
-            if ($r.trapCategories[$cmd] != "") {
-                $trap[] = "=category=" + $r.trapCategories[$cmd];
+        def trapKey as string init $cmd;
+        if (maps.has($r.trapMessages, strings.join($words, " "))) {
+            $trapKey = strings.join($words, " ");
+        }
+        if (maps.has($r.trapMessages, $trapKey)) {
+            def trap as list of string init ["!trap", "=message=" + $r.trapMessages[$trapKey]];
+            if ($r.trapCategories[$trapKey] != "") {
+                $trap[] = "=category=" + $r.trapCategories[$trapKey];
             }
-            fakeWrite($conn, $trap);
-            fakeWrite($conn, ["!done"]);
+            fakeWrite($conn, lists.concat($trap, $tags));
+            fakeWrite($conn, lists.concat(["!done"], $tags));
         } elseif (strings.endsWith($cmd, "/print")) {
             def path as string init $cmd[..len($cmd) - 6];
             def rows as list of map of string to string init [];
@@ -162,23 +183,23 @@ func fakeServe(l as net.Listener, r as FakeRouter) {
                 for (def k in maps.keys($row)) {
                     $out[] = "=" + $k + "=" + $row[$k];
                 }
-                fakeWrite($conn, $out);
+                fakeWrite($conn, lists.concat($out, $tags));
             }
-            fakeWrite($conn, ["!done"]);
+            fakeWrite($conn, lists.concat(["!done"], $tags));
         } elseif ($r.stateful and fakeIsWrite($cmd)) {
             $next = $next + 1;
             def ret as string init "*F" + convert.toString($next);
             $r = fakeMutate($r, $words, $ret);
             if (strings.endsWith($cmd, "/add")) {
-                fakeWrite($conn, ["!done", "=ret=" + $ret]);
+                fakeWrite($conn, lists.concat(["!done", "=ret=" + $ret], $tags));
             } else {
-                fakeWrite($conn, ["!done"]);
+                fakeWrite($conn, lists.concat(["!done"], $tags));
             }
         } elseif (strings.endsWith($cmd, "/add")) {
             $next = $next + 1;
-            fakeWrite($conn, ["!done", "=ret=*F" + convert.toString($next)]);
+            fakeWrite($conn, lists.concat(["!done", "=ret=*F" + convert.toString($next)], $tags));
         } else {
-            fakeWrite($conn, ["!done"]);
+            fakeWrite($conn, lists.concat(["!done"], $tags));
         }
     }
     return $log;

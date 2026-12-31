@@ -42,6 +42,7 @@ use convert;
 use io;
 use os;
 use encoding;
+use time;
 
 import "@deckyard/mikrotik/" as mikrotik;
 import "ipnet.j";
