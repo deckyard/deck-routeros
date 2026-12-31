@@ -13,7 +13,8 @@ totals; flow records show individual connections.
 It takes two steps: `enableTrafficFlow` turns accounting on for all
 interfaces, and `addFlowTarget` names a collector. `version` is `"1"`,
 `"5"` (the widely supported legacy format), `"9"` or `"ipfix"`; pick
-one your collector reads.
+one your collector reads. A second call with the same address and port
+sets the version on the existing target.
 
 ```jennifer
 mt.enableTrafficFlow($c);

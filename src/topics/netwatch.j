@@ -65,8 +65,9 @@ export def struct WatchOptions {
 /**
  * Start watching a host, by default at the router's probe interval.
  *
- * Idempotent: when the host is already watched, the existing entry's id
- * is returned and the entry is left unchanged, its interval too.
+ * Converges by host: on a host already watched, an interval and a comment
+ * given here are set on its entry when they differ. An interval left out,
+ * an empty comment and the entry's scripts are not touched.
  *
  * @param c {Client} an open client
  * @param host {string} address to watch, e.g. "192.168.88.50"
@@ -74,7 +75,7 @@ export def struct WatchOptions {
  * @param opts? {WatchOptions} the probe interval
  * @return {string} the RouterOS id of the new or existing entry
  * @throws {Error} kind "routeros" on a bad interval, an empty host or one
- *                 containing spaces
+ *                 containing spaces, or when several entries watch the host
  * @example
  *   mt.watchHost($c, "192.168.88.50", "printer");
  *   mt.watchHost($c, "192.168.88.10", "file server", mt.WatchOptions{interval: "10s"});
@@ -92,32 +93,12 @@ export func watchHost(
 }
 
 /**
- * `watchHost` with the interval as an argument.
- *
- * @param c {Client} an open client
- * @param host {string} address to watch
- * @param interval {string} the probe interval
- * @param comment {string} free-text note, "" for none
- * @return {string} the RouterOS id of the new or existing entry
- * @throws {Error} as `watchHost`, kind "routeros" also on an empty interval
- * @deprecated use `watchHost`; removed in 0.10.0
- */
-export func watchHostWith(
-    c as Client,
-    host as string,
-    interval as string,
-    comment as string) as string {
-    ensureSchedulerInterval(strings.trim($interval));
-    return watchHost($c, $host, $comment, WatchOptions{interval: $interval});
-}
-
-/**
  * Watch a host and run RouterOS scripts when its state flips.
  *
  * The scripts run on the router (RouterOS script, not Jennifer), once
  * per transition: log, send mail, change a route, power-cycle a PoE
- * port. At least one must be given. Idempotent like `watchHost`: an
- * existing entry keeps its scripts.
+ * port. At least one must be given. Converges like `watchHost`: a script
+ * given here replaces the one of an existing entry, one left "" is kept.
  *
  * @param c {Client} an open client
  * @param host {string} address to watch
@@ -125,7 +106,8 @@ export func watchHostWith(
  * @param upScript {string} RouterOS script run when it comes back, "" for none
  * @param comment {string} free-text note, "" for none
  * @return {string} the RouterOS id of the new or existing entry
- * @throws {Error} kind "routeros" on a bad host or when both scripts are empty
+ * @throws {Error} kind "routeros" on a bad host, when both scripts are
+ *                 empty, or when several entries watch the host
  * @example
  *   mt.watchHostScripted($c, "192.168.88.50",
  *       ":log warning \"printer went down\"",
@@ -214,7 +196,8 @@ export func enableWatch(c as Client, host as string) as null {
 }
 
 /**
- * Validate the host and create a netwatch entry, or reuse an existing one.
+ * Validate the host and create a netwatch entry, or set the given
+ * properties that differ on the existing one.
  *
  * @param c {Client} an open client
  * @param host {string} address to watch
@@ -223,7 +206,7 @@ export func enableWatch(c as Client, host as string) as null {
  * @param upScript {string} on-up script, "" for none
  * @param comment {string} free-text note, "" for none
  * @return {string} the RouterOS id of the new or existing entry
- * @throws {Error} kind "routeros" on a bad host
+ * @throws {Error} kind "routeros" on a bad host or one several entries watch
  * @internal
  */
 func netwatchAdd(
@@ -236,10 +219,11 @@ func netwatchAdd(
     def target as string init strings.trim($host);
     ensureHost($target);
     def rows as list of map of string to string init getAll($c, NETWATCH_PATH);
-    def existing as map of string to string init findRowByField($rows, "host", $target);
-    if (len($existing) > 0) {
-        return rowValue($existing, ".id");
-    }
+    def existing as map of string to string init onlyRowByField(
+        $rows,
+        "host",
+        $target,
+        "netwatch entry for");
     def attrs as map of string to string init {"host": $target};
     if ($interval != "") {
         $attrs["interval"] = $interval;
@@ -253,7 +237,19 @@ func netwatchAdd(
     if ($comment != "") {
         $attrs["comment"] = $comment;
     }
-    return add($c, NETWATCH_PATH, $attrs);
+    if (len($existing) == 0) {
+        return add($c, NETWATCH_PATH, $attrs);
+    }
+    def changes as map of string to string init {};
+    for (def k in maps.keys($attrs)) {
+        if (rowValue($existing, $k) != $attrs[$k]) {
+            $changes[$k] = $attrs[$k];
+        }
+    }
+    if (len($changes) > 0) {
+        set($c, NETWATCH_PATH, rowValue($existing, ".id"), $changes);
+    }
+    return rowValue($existing, ".id");
 }
 
 /**

@@ -8,8 +8,11 @@ credentials that would otherwise live in local `/user` accounts, PPP
 secrets or hotspot users on each router. A server entry is bound to the
 subsystems that use it: `login`, `ppp`, `hotspot`, `wireless`, `dhcp`,
 `ipsec`, `dot1x`. `addRadiusServer` validates the list, requires an IP
-address (not a DNS name) and a non-empty secret, and is idempotent by
-address: an existing entry is returned unchanged.
+address (not a DNS name) and a non-empty secret, and converges by address:
+on an existing entry it sets the secret on every call (the router does not
+send it back to compare), and the services and a non-empty comment when
+they differ. With several entries at one address it refuses to choose; use
+`set` with the entry's id.
 
 ## Examples
 

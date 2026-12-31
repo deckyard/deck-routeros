@@ -11,9 +11,11 @@ once per transition, not once per probe, and keep working while your
 management host is off.
 
 Entries have no names; every call is keyed by the watched host address.
-The `watchHost*` calls are idempotent: when the host is already watched
-they return the existing id and leave that entry's interval and scripts
-as they are.
+The `watchHost*` calls converge: when the host is already watched they set
+what the call names (interval, scripts, a non-empty comment) where it
+differs, leave the rest of the entry as it is, and return its id. Several
+entries for one host (v7 allows one per probe type) are refused; change
+those with `set` and the id.
 
 ## Examples
 

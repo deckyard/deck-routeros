@@ -94,8 +94,8 @@ export func disableTrafficFlow(c as Client) as null {
  * Export flow records to a collector.
  *
  * `ipfix` or NetFlow v9 for modern collectors; v5 is the widely
- * supported legacy format. When a target with this address and port
- * exists, its id is returned and nothing is changed.
+ * supported legacy format. Converges by address and port: an existing
+ * target gets the version set when it differs.
  *
  * @param c {Client} an open client
  * @param address {string} collector IP address
@@ -118,6 +118,9 @@ export func addFlowTarget(
     def rows as list of map of string to string init getAll($c, TRAFFIC_FLOW_TARGET_PATH);
     for (def row in $rows) {
         if (flowTargetAddress($row) == $collector and rowValue($row, "port") == $portStr) {
+            if (strings.lower(rowValue($row, "version")) != strings.lower($wire)) {
+                set($c, TRAFFIC_FLOW_TARGET_PATH, rowValue($row, ".id"), {"version": $wire});
+            }
             return rowValue($row, ".id");
         }
     }

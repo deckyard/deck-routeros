@@ -57,9 +57,10 @@ export func radiusServers(c as Client) as list of RadiusServer {
  *
  * Logins for the listed subsystems are then checked against the server
  * instead of local `/user` accounts or PPP secrets. The shared secret
- * authenticates the router to the server. Idempotent by address: when a
- * server with that address exists, its id is returned and its secret,
- * services and comment are left unchanged.
+ * authenticates the router to the server. Converges by address: on a
+ * server with that address the secret is always set (the router does not
+ * send it back to compare), the services and a non-empty comment when they
+ * differ. Its other settings stay as they are.
  *
  * @param c {Client}        an open client
  * @param address {string}  server IP address (v4 or v6, not a DNS name)
@@ -69,7 +70,8 @@ export func radiusServers(c as Client) as list of RadiusServer {
  * @param comment {string}  free-text note, "" for none
  * @return {string} the id of the new or existing server
  * @throws {Error} kind "routeros" on an address that is not an IP, an
- *                 empty secret, or an empty or unknown service
+ *                 empty secret, an empty or unknown service, or when
+ *                 several servers have that address
  * @example
  *   mt.addRadiusServer($c, "10.0.9.20", "a shared secret", "login,ppp", "AD");
  */
@@ -86,8 +88,20 @@ export func addRadiusServer(
     }
     def svc as string init normalizedRadiusServices($services);
     def rows as list of map of string to string init getAll($c, RADIUS_PATH);
-    def existing as map of string to string init findRowByField($rows, "address", $server);
+    def existing as map of string to string init onlyRowByField(
+        $rows,
+        "address",
+        $server,
+        "RADIUS server at");
     if (len($existing) > 0) {
+        def changes as map of string to string init {"secret": $secret};
+        if (not sameServices(rowValue($existing, "service"), $svc)) {
+            $changes["service"] = $svc;
+        }
+        if ($comment != "" and rowValue($existing, "comment") != $comment) {
+            $changes["comment"] = $comment;
+        }
+        set($c, RADIUS_PATH, rowValue($existing, ".id"), $changes);
         return rowValue($existing, ".id");
     }
     def attrs as map of string to string init {
@@ -146,6 +160,19 @@ func normalizedRadiusServices(csv as string) {
         raiseError("the service list must name at least one service");
     }
     return strings.join($out, ",");
+}
+
+/**
+ * Whether two comma-separated service lists name the same services, in any
+ * order.
+ *
+ * @param a {string} one list
+ * @param b {string} the other
+ * @return {bool} true when they are the same set
+ * @internal
+ */
+func sameServices(a as string, b as string) {
+    return lists.sort(strings.split($a, ",")) == lists.sort(strings.split($b, ","));
 }
 
 /**

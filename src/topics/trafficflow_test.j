@@ -91,3 +91,17 @@ func testFlowTargetAddressLegacyForm() {
     testing.assertEqual(flowVersionWord("IPFIX"), "IPFIX");
     testing.assertEqual(flowVersionWord("9"), "9");
 }
+
+func testAddFlowTargetSetsTheVersion() {
+    def f as Fake init fakeStart(fakeStateful(fakeWithRows(
+        fakeRouter(),
+        TRAFFIC_FLOW_TARGET_PATH,
+        [{".id": "*4", "dst-address": "10.0.9.30", "port": "2055", "version": "9"}])));
+    def c as Client init fakeClient($f);
+    testing.assertEqual(addFlowTarget($c, "10.0.9.30", 2055, "ipfix"), "*4");
+    addFlowTarget($c, "10.0.9.30", 2055, "ipfix");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual(
+        fakeSentences($log, TRAFFIC_FLOW_TARGET_PATH + "/set"),
+        ["/ip/traffic-flow/target/set =version=IPFIX =.id=*4"]);
+}
