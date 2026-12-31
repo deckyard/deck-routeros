@@ -161,7 +161,8 @@ export func addContainer(
  *
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
- * @throws {Error} kind "routeros" on an empty name or when no such container exists
+ * @throws {Error} kind "routeros" on an empty name, or when no such container or
+ *         more than one exists
  */
 export func startContainer(c as Client, name as string) as null {
     apiRun($c, CONTAINER_PATH + "/start", {".id": requiredContainerId($c, $name)});
@@ -172,7 +173,8 @@ export func startContainer(c as Client, name as string) as null {
  *
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
- * @throws {Error} kind "routeros" on an empty name or when no such container exists
+ * @throws {Error} kind "routeros" on an empty name, or when no such container or
+ *         more than one exists
  */
 export func stopContainer(c as Client, name as string) as null {
     apiRun($c, CONTAINER_PATH + "/stop", {".id": requiredContainerId($c, $name)});
@@ -183,7 +185,8 @@ export func stopContainer(c as Client, name as string) as null {
  *
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
- * @throws {Error} kind "routeros" on an empty name or when no such container exists
+ * @throws {Error} kind "routeros" on an empty name, or when no such container or
+ *         more than one exists
  */
 export func removeContainer(c as Client, name as string) as null {
     remove($c, CONTAINER_PATH, requiredContainerId($c, $name));
@@ -323,8 +326,8 @@ export func removeContainerMountList(c as Client, listName as string) as int {
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
  * @param listNames {list of string} env lists to attach
- * @throws {Error} kind "routeros" when no such container exists or a list
- *         name is empty or contains spaces or a comma
+ * @throws {Error} kind "routeros" when no such container or more than one
+ *         exists, or a list name is empty or contains spaces or a comma
  * @example
  *   mt.setContainerEnvLists($c, "pihole", ["pihole-env"]);
  */
@@ -341,8 +344,8 @@ export func setContainerEnvLists(c as Client, name as string, listNames as list 
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
  * @param listNames {list of string} mount lists to attach
- * @throws {Error} kind "routeros" when no such container exists or a list
- *         name is empty or contains spaces or a comma
+ * @throws {Error} kind "routeros" when no such container or more than one
+ *         exists, or a list name is empty or contains spaces or a comma
  * @example
  *   mt.setContainerMountLists($c, "pihole", ["pihole-etc"]);
  */
@@ -410,24 +413,28 @@ func joinListNames(listNames as list of string, what as string) {
  *
  * A comment match wins over a tag match anywhere in the table, so a
  * container labelled "pihole:latest" is not mistaken for another one
- * running that image.
+ * running that image. A handle that fits several containers is refused.
  *
  * @param c {Client} an open client
  * @param name {string} container comment or image tag
  * @return {string} the container id
  * @throws {Error} kind "routeros" on an empty or spaced name, or when no
- *                 such container exists
+ *                 such container or more than one exists
  * @internal
  */
 func requiredContainerId(c as Client, name as string) {
     ensureName($name, "container");
     def rows as list of map of string to string init getAll($c, CONTAINER_PATH);
-    def row as map of string to string init findRowByField($rows, "comment", $name);
+    def row as map of string to string init onlyRowByField(
+        $rows,
+        "comment",
+        $name,
+        "container with the comment");
     if (len($row) == 0) {
-        $row = findRowByField($rows, "name", $name);
+        $row = onlyRowByField($rows, "name", $name, "container with the name");
     }
     if (len($row) == 0) {
-        $row = findRowByField($rows, "tag", $name);
+        $row = onlyRowByField($rows, "tag", $name, "container with the image tag");
     }
     if (len($row) == 0) {
         raiseError("no container named \"" + $name + "\" was found");

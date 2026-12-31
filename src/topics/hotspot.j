@@ -275,10 +275,11 @@ export func hotspotActive(c as Client) as list of HotspotSession {
 }
 
 /**
- * End a guest's session now; the guest is sent back to the login page.
+ * End every session of a guest now; the guest is sent back to the login
+ * page.
  *
  * @param c {Client}    an open client
- * @param user {string} login whose session to end
+ * @param user {string} login whose sessions to end
  * @throws {Error} kind "routeros" when that login has no active session
  */
 export func kickHotspotUser(c as Client, user as string) as null {
@@ -286,11 +287,16 @@ export func kickHotspotUser(c as Client, user as string) as null {
     if ($user != "") {
         $rows = apiPrintWhere($c, HOTSPOT_ACTIVE_PATH, ["?user=" + $user]);
     }
-    def row as map of string to string init findRowByField($rows, "user", $user);
-    if (len($row) == 0) {
+    def ids as list of string init [];
+    for (def row in $rows) {
+        if (rowValue($row, "user") == $user) {
+            $ids[] = rowValue($row, ".id");
+        }
+    }
+    if (len($ids) == 0) {
         raiseError("\"" + $user + "\" has no active hotspot session");
     }
-    remove($c, HOTSPOT_ACTIVE_PATH, rowValue($row, ".id"));
+    removeMany($c, HOTSPOT_ACTIVE_PATH, $ids);
 }
 
 /**

@@ -244,3 +244,31 @@ func failAddContainerTwice() {
 func testAddContainerRefusesDuplicateHandle() {
     testing.assertThrows("failAddContainerTwice", "routeros");
 }
+
+# The kind removeContainer throws for a handle, "" when it removed one.
+func removeContainerKind(name as string) {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        CONTAINER_PATH,
+        [
+            {".id": "*1", "comment": "dns1", "tag": "pihole/pihole:latest"},
+            {".id": "*2", "comment": "dns2", "tag": "pihole/pihole:latest"},
+            {".id": "*3", "comment": "web", "tag": "nginx:latest"}
+        ]));
+    def c as Client init fakeClient($f);
+    def kind as string init "";
+    try {
+        removeContainer($c, $name);
+    } catch (e) {
+        $kind = $e.kind;
+    }
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual(fakeSaw($log, CONTAINER_PATH + "/remove"), $kind == "");
+    return $kind;
+}
+
+func testContainerHandleOfSeveralRefused() {
+    testing.assertEqual(removeContainerKind("pihole/pihole:latest"), "routeros");
+    testing.assertEqual(removeContainerKind("dns2"), "");
+    testing.assertEqual(removeContainerKind("nginx:latest"), "");
+}

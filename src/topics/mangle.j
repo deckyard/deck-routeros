@@ -399,7 +399,7 @@ export func moveMangleRule(c as Client, id as string, beforeId as string) as nul
  * @param comment {string} comment of the rule to move
  * @param beforeComment {string} comment of the rule to land above, "" for
  *        the bottom
- * @throws {Error} kind "routeros" when either comment matches no rule
+ * @throws {Error} kind "routeros" when either comment matches no rule or several
  */
 export func moveMangleRuleByComment(
     c as Client,
@@ -419,7 +419,7 @@ export func moveMangleRuleByComment(
  * @param c {Client}       an open client
  * @param comment {string} the rule's comment
  * @return {string} the rule id
- * @throws {Error} kind "routeros" when no mangle rule carries that comment
+ * @throws {Error} kind "routeros" when no mangle rule or several carry that comment
  * @internal
  */
 func mangleIdByComment(c as Client, comment as string) {

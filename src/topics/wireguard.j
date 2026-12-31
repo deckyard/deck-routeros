@@ -305,8 +305,8 @@ export func connectWireguard(
  *
  * @param c {Client}       an open client
  * @param comment {string} comment the peer was added with
- * @throws {Error} kind "routeros" on an empty comment or when no peer
- *                 carries it
+ * @throws {Error} kind "routeros" on an empty comment, or when no peer or
+ *                 several carry it
  */
 export func removeWireguardPeerByComment(c as Client, comment as string) as null {
     remove(
@@ -418,6 +418,9 @@ func wireguardKeyDecodes(k as string) {
     try {
         return len(encoding.fromText("base64", $k)) == 32;
     } catch (e) {
+        if ($e.kind != "encoding") {
+            throw $e;
+        }
         return false;
     }
 }

@@ -116,7 +116,7 @@ export func removeRawRule(c as Client, id as string) as null {
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no raw rule carries that comment
+ * @throws {Error} kind "routeros" when no raw rule or several carry that comment
  */
 export func removeRawRuleByComment(c as Client, comment as string) as null {
     remove($c, RAW_PATH, rawIdByComment($c, $comment));
@@ -144,7 +144,7 @@ export func moveRawRule(c as Client, id as string, beforeId as string) as null {
  * @param comment {string} comment of the rule to move
  * @param beforeComment {string} comment of the rule to land above, "" for
  *        the bottom
- * @throws {Error} kind "routeros" when either comment matches no rule
+ * @throws {Error} kind "routeros" when either comment matches no rule or several
  */
 export func moveRawRuleByComment(c as Client, comment as string, beforeComment as string) as null {
     def target as string init rawIdByComment($c, $comment);
@@ -161,7 +161,7 @@ export func moveRawRuleByComment(c as Client, comment as string, beforeComment a
  * @param c {Client}       an open client
  * @param comment {string} the rule's comment
  * @return {string} the rule id
- * @throws {Error} kind "routeros" when no raw rule carries that comment
+ * @throws {Error} kind "routeros" when no raw rule or several carry that comment
  * @internal
  */
 func rawIdByComment(c as Client, comment as string) {

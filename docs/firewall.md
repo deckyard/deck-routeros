@@ -49,7 +49,8 @@ helpful). Address syntax itself is left to the router.
 
 RouterOS ids change when a rule is re-added; comments do not. Give every
 rule a distinct comment and manage it by that (an empty comment is
-refused, it would pick an uncommented rule):
+refused, it would pick an uncommented rule, and so is one that several
+rules carry):
 
 ```jennifer
 mt.disableFirewallRuleByComment($c, "no smb forwarding");

@@ -314,8 +314,8 @@ export func withOutInterfaceList(rule as FirewallRule, listName as string) as Fi
 /**
  * Return a copy of a rule carrying a comment.
  *
- * The comment is the handle the *ByComment verbs look up; the first rule
- * carrying it wins, so keep comments distinct.
+ * The comment is the handle the *ByComment verbs look up; they refuse one
+ * that several rules carry, so keep comments distinct.
  *
  * @param rule {FirewallRule} rule to refine
  * @param comment {string} free text describing the rule
@@ -385,7 +385,7 @@ export func removeFirewallRule(c as Client, id as string) as null {
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no rule carries that comment
+ * @throws {Error} kind "routeros" when no rule or several carry that comment
  */
 export func removeFirewallRuleByComment(c as Client, comment as string) as null {
     remove($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
@@ -396,7 +396,7 @@ export func removeFirewallRuleByComment(c as Client, comment as string) as null 
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no rule carries that comment
+ * @throws {Error} kind "routeros" when no rule or several carry that comment
  */
 export func enableFirewallRuleByComment(c as Client, comment as string) as null {
     enable($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
@@ -409,7 +409,7 @@ export func enableFirewallRuleByComment(c as Client, comment as string) as null 
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no rule carries that comment
+ * @throws {Error} kind "routeros" when no rule or several carry that comment
  */
 export func disableFirewallRuleByComment(c as Client, comment as string) as null {
     disable($c, FIREWALL_PATH, firewallIdByComment($c, $comment));
@@ -440,7 +440,7 @@ export func moveFirewallRule(c as Client, id as string, beforeId as string) as n
  * @param c {Client} an open client
  * @param comment {string} the rule to move
  * @param beforeComment {string} the rule it must end up above, "" for the bottom
- * @throws {Error} kind "routeros" when either comment matches no rule
+ * @throws {Error} kind "routeros" when either comment matches no rule or several
  * @example
  *   mt.moveFirewallRuleByComment($c, "wireguard in", "drop everything else");
  */
@@ -504,7 +504,7 @@ export func blockAddress(c as Client, address as string, comment as string) as s
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
  * @return {string} the rule id
- * @throws {Error} kind "routeros" when no rule carries that comment
+ * @throws {Error} kind "routeros" when no rule or several carry that comment
  * @internal
  */
 func firewallIdByComment(c as Client, comment as string) {

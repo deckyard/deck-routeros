@@ -370,3 +370,24 @@ func testRuleAttrsRechecksFields() {
     testing.assertThrows("failRuleBadProtocolField", "routeros");
     testing.assertThrows("failRuleBadPortField", "routeros");
 }
+
+# A comment two rules carry names neither of them.
+func testCommentOfSeveralRulesRefused() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        FIREWALL_PATH,
+        [
+            {".id": "*1", "chain": "input", "comment": "ssh"},
+            {".id": "*2", "chain": "forward", "comment": "ssh"}
+        ]));
+    def c as Client init fakeClient($f);
+    def kind as string init "";
+    try {
+        removeFirewallRuleByComment($c, "ssh");
+    } catch (e) {
+        $kind = $e.kind;
+    }
+    def log as list of string init fakeLog($c, $f);
+    testing.assertEqual($kind, "routeros");
+    testing.assertFalse(fakeSaw($log, FIREWALL_PATH + "/remove"));
+}

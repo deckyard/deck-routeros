@@ -192,7 +192,7 @@ export func removeNatRule(c as Client, id as string) as null {
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no NAT rule carries that comment
+ * @throws {Error} kind "routeros" when no NAT rule or several carry that comment
  */
 export func removeNatRuleByComment(c as Client, comment as string) as null {
     remove($c, NAT_PATH, natIdByComment($c, $comment));
@@ -203,7 +203,7 @@ export func removeNatRuleByComment(c as Client, comment as string) as null {
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no NAT rule carries that comment
+ * @throws {Error} kind "routeros" when no NAT rule or several carry that comment
  */
 export func enableNatRuleByComment(c as Client, comment as string) as null {
     enable($c, NAT_PATH, natIdByComment($c, $comment));
@@ -215,7 +215,7 @@ export func enableNatRuleByComment(c as Client, comment as string) as null {
  *
  * @param c {Client} an open client
  * @param comment {string} the rule's comment
- * @throws {Error} kind "routeros" when no NAT rule carries that comment
+ * @throws {Error} kind "routeros" when no NAT rule or several carry that comment
  */
 export func disableNatRuleByComment(c as Client, comment as string) as null {
     disable($c, NAT_PATH, natIdByComment($c, $comment));
@@ -243,7 +243,7 @@ export func moveNatRule(c as Client, id as string, beforeId as string) as null {
  * @param comment {string} comment of the rule to move
  * @param beforeComment {string} comment of the rule to land above, "" for
  *        the bottom
- * @throws {Error} kind "routeros" when either comment matches no rule
+ * @throws {Error} kind "routeros" when either comment matches no rule or several
  * @example
  *   mt.moveNatRuleByComment($c, "web server", "masquerade out");
  */
@@ -373,7 +373,7 @@ func natForwardAttrs(
  * @param c {Client}       an open client
  * @param comment {string} the rule's comment
  * @return {string} the rule id
- * @throws {Error} kind "routeros" when no NAT rule carries that comment
+ * @throws {Error} kind "routeros" when no NAT rule or several carry that comment
  * @internal
  */
 func natIdByComment(c as Client, comment as string) {

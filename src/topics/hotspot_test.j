@@ -224,3 +224,18 @@ func failRemoveWalledGardenEmpty() {
 func testRemoveWalledGardenRefusesEmptyHost() {
     testing.assertThrows("failRemoveWalledGardenEmpty", "routeros");
 }
+
+func testKickHotspotUserEndsEverySession() {
+    def f as Fake init fakeStart(fakeWithRows(
+        fakeRouter(),
+        HOTSPOT_ACTIVE_PATH,
+        [
+            {".id": "*1", "user": "visitor"},
+            {".id": "*2", "user": "other"},
+            {".id": "*3", "user": "visitor"}
+        ]));
+    def c as Client init fakeClient($f);
+    kickHotspotUser($c, "visitor");
+    def log as list of string init fakeLog($c, $f);
+    testing.assertTrue(fakeSawExactly($log, HOTSPOT_ACTIVE_PATH + "/remove =.id=*1,*3"));
+}

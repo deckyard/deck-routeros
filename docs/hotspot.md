@@ -43,7 +43,7 @@ for (def s in $sessions) {
     io.printf("%s from %s (%s): up %s, %d MB down\n",
         $s.user, $s.address, $s.mac, $s.uptime, $s.bytesOut // 1048576);
 }
-mt.kickHotspotUser($c, "visitor");
+mt.kickHotspotUser($c, "visitor");     # every session of that login
 ```
 
 ## Pitfalls
