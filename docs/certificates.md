@@ -101,7 +101,7 @@ or http-01 served by the host) and pushes it in:
 ```jennifer
 use crypto;
 import "acme.j";
-def key as bytes init crypto.keypair("p256").private;
+def key as bytes init crypto.keypair("p384").private;
 def csr as bytes init crypto.csr($key, ["vpn.example.org"]);
 # order, challenge, finalize: see the acme module docs; try the staging CA first
 # def certPem as string init acme.downloadCertificate($client, $order);
